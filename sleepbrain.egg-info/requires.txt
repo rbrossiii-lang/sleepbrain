@@ -1,0 +1,8 @@
+numpy
+
+[local-llm]
+llama-cpp-python
+
+[minigrid]
+minigrid
+gymnasium

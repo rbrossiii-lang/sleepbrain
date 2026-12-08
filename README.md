@@ -1,38 +1,50 @@
-# SleepBrain: A Verify-First & Sleep-Memory Co-Processor for AI Agents
+# SleepBrain v4: A Verify-First & Sleep-Memory Co-Processor for AI Agents
 
 ## Why We Built This
-Today's AI models are great at recognizing things they already read on the internet, but they struggle badly when dropped into **unfamiliar systems with hidden rules and no instructions**.
+Today's AI models are great at recognizing familiar websites and patterns they already saw on the internet—but when dropped into **brand-new environments with hidden rules and no instructions**, they break down:
+- Across **230 real trajectories** from the 2026 **ARC-AGI-3 Human Think-Aloud** dataset (`dissect_cognition.py`), frontier AI agents hallucinated **26× to 270× more false rules** than humans (**1.5 to 15.1** false rules per run vs. **0.06** for humans).
+- Across **42,300 real human choices** from **Psych-101** (`probe_psych101.py`), humans explore messy real numbers by sticking when high (**84.9%**), nudging a neighbor when getting warm (**52%**), and jumping far away when cold (**94.9%**).
+- Worse, normal AI agents wake up with **amnesia** every session.
 
-When we analyzed **230 real trajectories** from the 2026 **ARC-AGI-3 Human Think-Aloud** dataset (comparing humans against today's best AI agents), we found a **270× gap**:
-- **Humans** spend nearly half their early exploration (`45.1%`) just poking around *without* jumping to conclusions—and almost never invent fake rules (**0.06 false rules per game**).
-- **Frontier AI agents** jump straight to confident guesses and hallucinate **1.5 to 15.1 false rules per game** (**26× to 270× more than humans**), poisoning their own memory and plans.
+**SleepBrain** is a lightweight, installable co-processor (`pip install -e .`) that sits between any AI model and an unfamiliar world:
+1. **Verify-First Gate:** Runs quick passive checks to spot fake/noisy signals and delayed reactions before letting the AI commit any rule.
+2. **Active Co-Processor Planner:** Blocks dead-end loops and chains verified multi-step moves automatically.
+3. **Sleep Consolidation (`sleep_playbook.json`):** Compresses verified experience into reusable cross-domain skills between sessions so the AI gets permanently faster—even when dropped into a totally different domain.
 
-Even worse, AI agents wake up with **amnesia** on every new task—or stuff messy text notes into prompts that small models ignore.
+---
 
-## How SleepBrain Works
-**SleepBrain** is a lightweight co-processor that sits between an AI model and any unfamiliar environment:
-1. **Explore Before Believing:** Runs quick observation checks to spot fake/noisy signals before blaming an action for them.
-2. **Verify-First Gate:** Blocks repeat loops and unverified guesses; only locks in cause-and-effect rules that actually hold up.
-3. **Sleep Memory Between Sessions:** Compresses verified lessons into a tiny reusable playbook saved to disk (`sleep_playbook.json`)—without hardcoding labels or resetting to zero on the next task.
-
-## What's Inside This Repo
-| File | What It Tests | Key Result |
-|---|---|---|
-| `dissect_cognition.py` | 230 real Human vs. Frontier-AI runs on ARC-AGI-3 | Discovered the **26×–270× false-rule gap** & **45% uncommitted exploration** in humans |
-| `env_worlds_v2.py` & `engine_v2_regime.py` | 40 unlabeled puzzle worlds (25 standard + 15 adversarial rule-inversion) | **88%** standard / **80%** inverted wins, **0 false rules** (vs. **33%** for naive memory) |
-| `minigrid_bench.py` | 30 official Farama MiniGrid worlds (zero instructions) | **90% wins** in **41 steps** vs. **3.3%** starting fresh (**72×** less wasted guessing) |
-| `minigrid_scrambled_v4.py` | 30 official MiniGrid worlds with **every label & color scrambled** | **80% wins** (**100%** on Unlock, UnlockPickup, KeyCorridor) with zero memorized IDs |
-| `blackbox_bench.py` | 30 mystery unlabeled control panels (hidden locks, reset traps, noise) | **100% wins**, **40% faster** than starting fresh, **71% fewer false rules** |
-| `sleep_brain.py` & `run_live_llm_test.py` | Live local open-source AI (**Qwen2.5-0.5B**) alone vs. with SleepBrain | Plug-and-play co-processor verified live on local CPU with zero API keys |
-
-## Quick Start
+## Quick Start (5 Lines of Python)
 ```bash
-# Run the 30-world scrambled official MiniGrid test
-python3 minigrid_scrambled_v4.py
-
-# Run the 30-machine mystery control-panel test
-python3 blackbox_bench.py
-
-# Run the live local Qwen2.5-0.5B head-to-head test
-python3 run_live_llm_test.py
+pip install -e .
 ```
+```python
+from sleepbrain import SleepBrain, ControlPanelWorld, AlchemyLabWorld, DelayedReactorWorld
+
+brain = SleepBrain(use_sleep=True)
+print(brain.solve(ControlPanelWorld(0, seed=42)))
+print(brain.solve(AlchemyLabWorld(1, seed=43)))     # Transfers lessons to a brand-new domain!
+print(brain.solve(DelayedReactorWorld(2, seed=44))) # Handles real numbers + 2-step delays!
+brain.playbook.save("my_playbook.json")
+```
+
+---
+
+## Unified v4 Benchmark Results (30 Cross-Domain Unfamiliar Worlds)
+One single untouched `SleepBrain` instance tested continuously across all 3 unfamiliar domains (`python3 benchmarks/run_all.py`):
+
+| Unfamiliar Domain | Stateless *(starts fresh)* | **SleepBrain v4** | Speedup |
+|---|---:|---:|---:|
+| **1. Mystery Control Panels (10, incl. inverted rules)** | `100.0%` (`18.3` steps) | **`100.0%`** (`13.2` steps) | **`+27.9%` faster** |
+| **2. Mystery Alchemy Labs (10, multi-stage locks)** | `90.0%` (`38.9` steps) | **`100.0%`** (`15.1` steps) | **`+61.2%` faster** |
+| **3. Delayed Real-Number Reactors (10, 2-step lag)** | `100.0%` (`16.9` steps) | **`100.0%`** (`10.1` steps) | **`+40.2%` faster** |
+| **ALL 30 CROSS-DOMAIN WORLDS** | `96.7%` (`24.7` steps) | **`100.0%` (`12.8` steps)** | **`+48.2%` faster** |
+
+---
+
+## Repo Layout
+- `sleepbrain/` — Unified installable Python package (`world.py`, `verifier.py`, `memory.py`, `brain.py`, `llm_adapter.py`)
+- `benchmarks/` — Unified 30-world benchmark (`run_all.py`) and live local `Qwen2.5-1.5B` AI test (`run_live_qwen.py`)
+- `tests/` — Automated unit test suite (`python3 -m unittest discover -s tests`)
+- `dissect_cognition.py` & `probe_psych101.py` — Human vs. AI cognitive analysis scripts
+- `MILESTONES_30D.md` — Dated 30-day accountability log
+- `archive_prototypes/` — Earlier v1–v3 research prototypes (including 80% Scrambled MiniGrid)

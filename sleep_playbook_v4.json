@@ -1,0 +1,20 @@
+{
+  "worlds_completed": 30,
+  "noise_seen_rate": 0.9,
+  "skills": {
+    "NOISE_WAIT_CHECK": 18,
+    "RETEST_LOCKED_ACTIONS": 2,
+    "RESET_FIRST_PLANNING": 12,
+    "DELAY_AWARE_PROBE": 6,
+    "DELAY_PIPELINE_CHUNK": 6,
+    "BRACKET_JUMP_SEARCH": 5
+  },
+  "lessons": [
+    "Run passive WAIT checks first to spot fake flickering signals before believing any rule.",
+    "If an action does nothing at first, re-test it right after flipping another real variable (hidden lock).",
+    "When an action turns one output ON while resetting another OFF, trigger it earlier in your sequence.",
+    "Wait 2 steps after moving a silent dial before calling it a decoy (catches delayed reactions).",
+    "Pipeline delayed dial tests back-to-back (2, 5, 8) and read each score 2 steps later.",
+    "Test low vs high settings first to find the warm half, then nudge +-1 toward the peak."
+  ]
+}

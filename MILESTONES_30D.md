@@ -5,15 +5,19 @@ This file records dated 30-day projections so we can look back and verify whethe
 ---
 
 ## Snapshot 1 — Logged: 2026-12-08 | Target Date: 2027-01-07
-**Where we are today (2026-12-08):**
+**Baseline (2026-12-08 morning):**
 - Public repo live at `https://github.com/rbrossiii-lang/sleepbrain`
-- Analyzed 230 real Human vs. Frontier-AI runs on ARC-AGI-3 (found 26x–270x false-rule gap)
-- Built SleepBrain v1 (mystery control panels + live local Qwen2.5-0.5B test + interactive visual demo)
-- Built SleepBrain v2 (universal cross-domain brain: 100% wins, +59% speedup transferring from Control Panels to Alchemy Labs)
-- Pulling Psych-101 (real human noisy/probabilistic learning data) to guide SleepBrain v3
+- Analyzed 230 real Human vs. Frontier-AI runs on ARC-AGI-3 (26x–270x false-rule gap)
+- Built separate v1/v2/v3 prototypes
 
-**What we are projecting to hit by 2027-01-07 (30 Days):**
-1. **SleepBrain v3 (Real Numbers, Delays & Messy Randomness):** Upgrade our universal brain—grounded in both ARC-AGI-3 and Psych-101 human learning data—so it handles real numbers (not just on/off switches), delayed cause-and-effect, and noisy/changing rules.
-2. **Multi-Step Sleep Shortcuts ("Chunking"):** Between sessions, the brain compresses recurring multi-step sequences into single reusable skills.
-3. **Stronger Live AI Benchmarks:** Prove clear, repeatable before-and-after gains plugging stronger open-source or cloud AI models into SleepBrain on unfamiliar systems where internet common sense fails.
-4. **Self-Explanatory Public Demo:** Upgrade our interactive visual demo so anyone understands in 10 seconds why normal AI hallucinates/forgets and how SleepBrain fixes it.
+**Progress Update (2026-12-08 — v4 Shipped!):**
+- [x] Analyzed 42,300 real human noisy-number choices in Psych-101 (`probe_psych101.py`)
+- [x] Unified v1 + v2 + v3 into an installable `sleepbrain` Python package (`pip install -e .`) with automated unit tests (`3/3` passing)
+- [x] Passed unified 30-world cross-domain benchmark (`100%` wins across Control Panels, Alchemy Labs, and Delayed Real-Number Reactors; `+48.2%` faster overall)
+- [x] Upgraded visual demo (`sleepbrain_demo.html`) with 10-second plain-English guide and World Switcher
+- [x] Upgraded live local AI benchmark from `0.5B` to `Qwen2.5-1.5B-Instruct`
+
+**Remaining Goals for Target Date: 2027-01-07 (30 Days):**
+1. **Stronger Cloud / Open-Weight AI Evaluation:** Benchmark SleepBrain v4 with 7B–70B open-weight or cloud models on harder multi-step unfamiliar tasks.
+2. **Real-World Software / API Sandbox:** Plug `SleepBrain` into an unfamiliar real-world software/API environment where internet common sense doesn't apply.
+3. **Public Launch & Writeup:** Publish a clean, plain-English technical blog post + interactive hosted web demo alongside `rbrossiii-lang/sleepbrain`.

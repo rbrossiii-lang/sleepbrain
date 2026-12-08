@@ -19,7 +19,7 @@ def main():
     # Parse (option, reward) pairs per round
     # Pattern: "You press <<1>> and receive 23 points."
     round_split = re.compile(r"You are playing round \d+:")
-    trial_pat = re.compile(r"You press <<(\d+)>>.*?(\d+)\s+points")
+    trial_pat = re.compile(r"You press <<(\d+)>>.*?(\d+(?:\.\d+)?)\s+points")
 
     stay_after_high = []   # reward >= 35
     stay_after_mid = []    # 20 <= reward < 35
@@ -33,7 +33,7 @@ def main():
     for txt in sub["text"]:
         rounds = round_split.split(txt)[1:]
         for r_idx, rtxt in enumerate(rounds):
-            pairs = [(int(a), int(b)) for a, b in trial_pat.findall(rtxt)]
+            pairs = [(int(a), float(b)) for a, b in trial_pat.findall(rtxt)]
             if len(pairs) < 2:
                 continue
             total_trials += len(pairs)
