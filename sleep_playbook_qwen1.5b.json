@@ -1,0 +1,12 @@
+{
+  "worlds_completed": 2,
+  "noise_seen_rate": 1.0,
+  "skills": {
+    "NOISE_WAIT_CHECK": 2,
+    "RETEST_LOCKED_ACTIONS": 2
+  },
+  "lessons": [
+    "Run passive WAIT checks first to spot fake flickering signals before believing any rule.",
+    "If an action does nothing at first, re-test it right after flipping another real variable (hidden lock)."
+  ]
+}

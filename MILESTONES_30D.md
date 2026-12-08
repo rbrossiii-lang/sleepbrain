@@ -5,19 +5,14 @@ This file records dated 30-day projections so we can look back and verify whethe
 ---
 
 ## Snapshot 1 — Logged: 2026-12-08 | Target Date: 2027-01-07
-**Baseline (2026-12-08 morning):**
-- Public repo live at `https://github.com/rbrossiii-lang/sleepbrain`
-- Analyzed 230 real Human vs. Frontier-AI runs on ARC-AGI-3 (26x–270x false-rule gap)
-- Built separate v1/v2/v3 prototypes
-
-**Progress Update (2026-12-08 — v4 Shipped!):**
+**Completed on 2026-12-08 (v1 → v5):**
+- [x] Analyzed 230 real Human vs. Frontier-AI runs on ARC-AGI-3 (26×–270× false-rule gap)
 - [x] Analyzed 42,300 real human noisy-number choices in Psych-101 (`probe_psych101.py`)
-- [x] Unified v1 + v2 + v3 into an installable `sleepbrain` Python package (`pip install -e .`) with automated unit tests (`3/3` passing)
-- [x] Passed unified 30-world cross-domain benchmark (`100%` wins across Control Panels, Alchemy Labs, and Delayed Real-Number Reactors; `+48.2%` faster overall)
-- [x] Upgraded visual demo (`sleepbrain_demo.html`) with 10-second plain-English guide and World Switcher
-- [x] Upgraded live local AI benchmark from `0.5B` to `Qwen2.5-1.5B-Instruct`
+- [x] Shipped unified installable `sleepbrain` package (`v4`) — **100% wins (30/30)**, **+48.2% faster** across Control Panels, Alchemy Labs, and Delayed Reactors
+- [x] Verified live local `Qwen2.5-1.5B` test (`0/3` raw → `2/2` with SleepBrain, **22% faster** after Sleep)
+- [x] **Major Strategic Pivot (`v5`) after Epoch AI's Dec 7 EBR-bench report:** Moved past English text notes to **Executable Sleep Skill Compilation** (`sleepbrain/compiler.py`). On our 30-level Note-Proof Procedural Benchmark, Raw Primitives & English Notes both crashed to **0% on Tiers 2–3**, while **SleepBrain v5** self-compiled a **5-level skill hierarchy** and hit **100% (30/30)** — solving a 138-step courtyard in **11 decisions (12.5× compression)**!
 
-**Remaining Goals for Target Date: 2027-01-07 (30 Days):**
-1. **Stronger Cloud / Open-Weight AI Evaluation:** Benchmark SleepBrain v4 with 7B–70B open-weight or cloud models on harder multi-step unfamiliar tasks.
-2. **Real-World Software / API Sandbox:** Plug `SleepBrain` into an unfamiliar real-world software/API environment where internet common sense doesn't apply.
-3. **Public Launch & Writeup:** Publish a clean, plain-English technical blog post + interactive hosted web demo alongside `rbrossiii-lang/sleepbrain`.
+**Updated Goals for Target Date: 2027-01-07 (30 Days):**
+1. **Visual v5 Blueprint Demo:** Upgrade our interactive web demo so anyone can literally watch Raw AI + English Notes stall halfway through a drawing while SleepBrain v5 compiles `SKILL_01 → SKILL_09` and snaps Level 30 together in 11 clicks!
+2. **LLM-Guided Skill Selection + Real Code/Workflow Domain:** Plug our live AI model directly into the v5 compiled skill toolkit and port Executable Sleep Compilation onto a real-world software/data-transformation workflow.
+3. **Public Launch & Writeup:** Publish a crisp plain-English technical post contrasting Epoch AI's note-taking ceiling against SleepBrain's Executable Sleep Compilation.

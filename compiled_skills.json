@@ -1,0 +1,122 @@
+{
+  "skill_count": 9,
+  "max_hierarchy_depth": 5,
+  "skills": [
+    {
+      "name": "SKILL_01",
+      "depth": 1,
+      "body": [
+        "FWD",
+        "PAINT"
+      ],
+      "primitive_len": 2,
+      "compression_gain": 28,
+      "verified_replays": 10
+    },
+    {
+      "name": "SKILL_02",
+      "depth": 2,
+      "body": [
+        "SKILL_01",
+        "RIGHT",
+        "SKILL_01"
+      ],
+      "primitive_len": 5,
+      "compression_gain": 13,
+      "verified_replays": 7
+    },
+    {
+      "name": "SKILL_03",
+      "depth": 3,
+      "body": [
+        "PAINT",
+        "SKILL_02",
+        "RIGHT",
+        "SKILL_01"
+      ],
+      "primitive_len": 9,
+      "compression_gain": 5,
+      "verified_replays": 3
+    },
+    {
+      "name": "SKILL_04",
+      "depth": 2,
+      "body": [
+        "PAINT",
+        "SKILL_01",
+        "SKILL_01"
+      ],
+      "primitive_len": 5,
+      "compression_gain": 5,
+      "verified_replays": 4
+    },
+    {
+      "name": "SKILL_05",
+      "depth": 3,
+      "body": [
+        "PAINT",
+        "SKILL_02",
+        "RIGHT",
+        "SKILL_02",
+        "RIGHT",
+        "SKILL_01",
+        "FWD",
+        "SKILL_01"
+      ],
+      "primitive_len": 18,
+      "compression_gain": 41,
+      "verified_replays": 5
+    },
+    {
+      "name": "SKILL_06",
+      "depth": 3,
+      "body": [
+        "PAINT",
+        "SKILL_02",
+        "LEFT",
+        "SKILL_02",
+        "LEFT",
+        "SKILL_02"
+      ],
+      "primitive_len": 18,
+      "compression_gain": 9,
+      "verified_replays": 3
+    },
+    {
+      "name": "SKILL_07",
+      "depth": 4,
+      "body": [
+        "SKILL_05",
+        "SKILL_03"
+      ],
+      "primitive_len": 27,
+      "compression_gain": 10,
+      "verified_replays": 9
+    },
+    {
+      "name": "SKILL_08",
+      "depth": 4,
+      "body": [
+        "SKILL_06",
+        "LEFT",
+        "SKILL_02"
+      ],
+      "primitive_len": 24,
+      "compression_gain": 7,
+      "verified_replays": 5
+    },
+    {
+      "name": "SKILL_09",
+      "depth": 5,
+      "body": [
+        "SKILL_07",
+        "LEFT",
+        "SKILL_04",
+        "RIGHT"
+      ],
+      "primitive_len": 34,
+      "compression_gain": 5,
+      "verified_replays": 3
+    }
+  ]
+}
