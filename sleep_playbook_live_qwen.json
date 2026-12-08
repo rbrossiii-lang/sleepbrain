@@ -1,0 +1,14 @@
+{
+  "sessions_completed": 3,
+  "lessons": [
+    "If a button does nothing at first, re-test it right after flipping another light (hidden lock).",
+    "Watch for reset buttons that turn one light ON while wiping another light back OFF \u2014 press them earlier.",
+    "Run 1-2 WAIT steps (-1) first: one light flickers randomly on its own \u2014 ignore it."
+  ],
+  "stats": {
+    "noise_traps_caught": 1,
+    "hidden_locks_found": 1,
+    "reset_traps_found": 3,
+    "false_rules_blocked": 15
+  }
+}

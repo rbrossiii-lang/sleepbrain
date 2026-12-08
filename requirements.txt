@@ -1,0 +1,4 @@
+numpy
+minigrid
+gymnasium
+llama-cpp-python
