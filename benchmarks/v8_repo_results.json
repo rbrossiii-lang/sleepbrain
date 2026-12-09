@@ -1,0 +1,252 @@
+{
+  "domain": "repo_maintenance",
+  "budget_calls": 5,
+  "disk_py_compile_verified": true,
+  "raw_primitives": {
+    "overall_win_pct": 33.3,
+    "tiers": {
+      "tier_1": {
+        "win_pct": 100.0,
+        "wins": 10,
+        "total": 10,
+        "avg_calls": 3.1,
+        "avg_steps": 3.1
+      },
+      "tier_2": {
+        "win_pct": 0.0,
+        "wins": 0,
+        "total": 10,
+        "avg_calls": null,
+        "avg_steps": null
+      },
+      "tier_3": {
+        "win_pct": 0.0,
+        "wins": 0,
+        "total": 10,
+        "avg_calls": null,
+        "avg_steps": null
+      }
+    }
+  },
+  "english_notes": {
+    "overall_win_pct": 33.3,
+    "tiers": {
+      "tier_1": {
+        "win_pct": 100.0,
+        "wins": 10,
+        "total": 10,
+        "avg_calls": 3.1,
+        "avg_steps": 3.1
+      },
+      "tier_2": {
+        "win_pct": 0.0,
+        "wins": 0,
+        "total": 10,
+        "avg_calls": null,
+        "avg_steps": null
+      },
+      "tier_3": {
+        "win_pct": 0.0,
+        "wins": 0,
+        "total": 10,
+        "avg_calls": null,
+        "avg_steps": null
+      }
+    }
+  },
+  "sleepbrain_v8": {
+    "overall_win_pct": 93.3,
+    "tiers": {
+      "tier_1": {
+        "win_pct": 100.0,
+        "wins": 10,
+        "total": 10,
+        "avg_calls": 3.1,
+        "avg_steps": 3.1
+      },
+      "tier_2": {
+        "win_pct": 80.0,
+        "wins": 8,
+        "total": 10,
+        "avg_calls": 4.75,
+        "avg_steps": 6.5
+      },
+      "tier_3": {
+        "win_pct": 100.0,
+        "wins": 10,
+        "total": 10,
+        "avg_calls": 2.5,
+        "avg_steps": 10.0
+      }
+    }
+  },
+  "compiled_tools_count": 11,
+  "max_depth": 3,
+  "dream_reports": [
+    {
+      "day": 1,
+      "domain": "repo_maintenance",
+      "compiled": [
+        "REPO_TOOL_01",
+        "REPO_TOOL_02",
+        "REPO_TOOL_03"
+      ],
+      "merged": [],
+      "pruned": [],
+      "active_tools": 3,
+      "max_depth": 1
+    },
+    {
+      "day": 2,
+      "domain": "repo_maintenance",
+      "compiled": [
+        "REPO_TOOL_04",
+        "REPO_TOOL_05",
+        "REPO_TOOL_06",
+        "REPO_TOOL_07"
+      ],
+      "merged": [],
+      "pruned": [],
+      "active_tools": 7,
+      "max_depth": 2
+    },
+    {
+      "day": 3,
+      "domain": "repo_maintenance",
+      "compiled": [
+        "REPO_TOOL_08",
+        "REPO_TOOL_09",
+        "REPO_TOOL_10",
+        "REPO_TOOL_11"
+      ],
+      "merged": [],
+      "pruned": [],
+      "active_tools": 11,
+      "max_depth": 3
+    }
+  ],
+  "tools": [
+    {
+      "name": "REPO_TOOL_01",
+      "depth": 1,
+      "steps": 4,
+      "body": [
+        "ADD_CI_WORKFLOW",
+        "ADD_ZERO_DIV_GUARD",
+        "ADD_HEALTH_ROUTE",
+        "ADD_RELEASE_VERSION"
+      ],
+      "uses": 7
+    },
+    {
+      "name": "REPO_TOOL_02",
+      "depth": 1,
+      "steps": 2,
+      "body": [
+        "STRIP_TRAILING_WS",
+        "FIX_BARE_EXCEPT"
+      ],
+      "uses": 8
+    },
+    {
+      "name": "REPO_TOOL_03",
+      "depth": 1,
+      "steps": 3,
+      "body": [
+        "PIN_REQUIREMENTS",
+        "STRIP_TRAILING_WS",
+        "SCRUB_SECRETS"
+      ],
+      "uses": 18
+    },
+    {
+      "name": "REPO_TOOL_04",
+      "depth": 1,
+      "steps": 3,
+      "body": [
+        "PIN_REQUIREMENTS",
+        "FIX_BARE_EXCEPT",
+        "REPLACE_PRINT_LOGS"
+      ],
+      "uses": 8
+    },
+    {
+      "name": "REPO_TOOL_05",
+      "depth": 2,
+      "steps": 6,
+      "body": [
+        "ADD_CI_WORKFLOW",
+        "REPO_TOOL_02",
+        "REPLACE_PRINT_LOGS",
+        "ADD_ZERO_DIV_GUARD",
+        "ADD_HEALTH_ROUTE"
+      ],
+      "uses": 4
+    },
+    {
+      "name": "REPO_TOOL_06",
+      "depth": 2,
+      "steps": 6,
+      "body": [
+        "ADD_CI_WORKFLOW",
+        "REPLACE_PRINT_LOGS",
+        "REPO_TOOL_03",
+        "FIX_BARE_EXCEPT"
+      ],
+      "uses": 8
+    },
+    {
+      "name": "REPO_TOOL_07",
+      "depth": 2,
+      "steps": 7,
+      "body": [
+        "REPO_TOOL_04",
+        "ADD_ZERO_DIV_GUARD",
+        "REPO_TOOL_03"
+      ],
+      "uses": 4
+    },
+    {
+      "name": "REPO_TOOL_08",
+      "depth": 1,
+      "steps": 2,
+      "body": [
+        "ADD_HEALTH_ROUTE",
+        "ADD_RELEASE_VERSION"
+      ],
+      "uses": 4
+    },
+    {
+      "name": "REPO_TOOL_09",
+      "depth": 2,
+      "steps": 7,
+      "body": [
+        "REPO_TOOL_04",
+        "ADD_HEALTH_ROUTE",
+        "REPO_TOOL_03"
+      ],
+      "uses": 2
+    },
+    {
+      "name": "REPO_TOOL_10",
+      "depth": 2,
+      "steps": 10,
+      "body": [
+        "REPO_TOOL_01",
+        "REPO_TOOL_03",
+        "REPO_TOOL_04"
+      ],
+      "uses": 2
+    },
+    {
+      "name": "REPO_TOOL_11",
+      "depth": 3,
+      "steps": 10,
+      "body": [
+        "REPO_TOOL_06",
+        "REPO_TOOL_01"
+      ],
+      "uses": 3
+    }
+  ]
+}

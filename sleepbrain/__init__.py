@@ -45,8 +45,14 @@ from sleepbrain.ops_workflow import (
     generate_ops_curriculum,
     make_ops_library,
 )
+from sleepbrain.repo_workflow import (
+    RepoJob,
+    generate_repo_curriculum,
+    make_repo_library,
+    materialize_and_compile_repo,
+)
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
 __all__ = [
     "World",
@@ -83,5 +89,9 @@ __all__ = [
     "GenericWorkflowSolver",
     "generate_ops_curriculum",
     "make_ops_library",
+    "RepoJob",
+    "generate_repo_curriculum",
+    "make_repo_library",
+    "materialize_and_compile_repo",
 ]
 

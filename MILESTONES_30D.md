@@ -44,4 +44,16 @@ This file records dated 30-day projections so we can look back and verify whethe
 2. **Real Repo-Maintenance Skill Compiler (`v8.1`):** Graduate from data/log tables to real multi-file software repo workflows so SleepBrain compiles reusable engineering automation scripts.
 3. **Public Launch:** Publish our clean open-source benchmark post contrasting **English-Note Dreaming** vs. **Code-Compiling Sleep**.
 
+---
+
+## Snapshot 4 — Logged: 2026-12-09 (v8.0 + v8.1 Compounding Leap) | Target Date: 2027-01-07
+**Completed in v8.0–v8.1:**
+- [x] **`v8.0` Universal Schema-Safe Verify-First Gate (`sleepbrain/persistent_agent.py`):** Added domain-agnostic safety checks preventing destructive shortcuts from deleting required columns or over-filtering rows. Confirmed live `Qwen2.5-1.5B`: **0% Raw → 25% English Notes → 75% SleepBrain (`100%` 3/3 on hard Enterprise jobs)**.
+- [x] **`v8.1` Real Multi-File Python Repo Maintenance (`sleepbrain/repo_workflow.py`, `benchmarks/run_v8_repo_maintenance.py`):** Graduated SleepBrain onto **30 real multi-file Python repository hardening tickets** (secret scrubbing, dependency pinning, bare-except fixes, zero-div guards, logging, `/healthz`, CI workflows, release tagging). Raw Primitives & English Notes hit **0.0% on Tiers 2–3 (`33.3%` overall)**, while **SleepBrain v8 hit 93.3% overall and 100.0% (10/10) on hardest Tier 3 Enterprise Prod Release tickets in just `2.5` calls** (faster than easy Tier 1's `3.1` calls!). Auto-wrote **11 runnable Python repo-automation tools** (`compiled_repo_tools.py`, Max Depth 3), verified on disk with `py_compile=True`. All **11/11 unit tests** pass.
+
+**Next Compounding Leap for Target Date: 2027-01-07 (29 Days Left):**
+1. **Live Local AI on Real Broken Repos (`v8.2`):** Plug `Qwen2.5-1.5B` into `compiled_repo_tools.py` so a tiny free local model hardens real multi-file Python repos in 1–2 calls.
+2. **Public Launch & One-Command CLI (`v9.0`):** Ship `sleepbrain bench` + publish our clean plain-English launch post contrasting **English-Note Dreaming** vs. **Code-Compiling Sleep** across 4 real domains.
+
+
 

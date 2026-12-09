@@ -15,12 +15,12 @@
         "primitive_steps": 5,
         "token_path": [
           "DEDUP_ROWS",
-          "FILTER_VALID",
           "PARSE_DATE",
           "PARSE_CURRENCY",
-          "NORMALIZE_EMAIL"
+          "NORMALIZE_EMAIL",
+          "TRIM_SPACES"
         ],
-        "elapsed_s": 35.8
+        "elapsed_s": 36.6
       },
       {
         "job_id": 13,
@@ -30,13 +30,13 @@
         "llm_calls": 5,
         "primitive_steps": 5,
         "token_path": [
+          "PARSE_DATE",
+          "PARSE_CURRENCY",
           "GROUP_SUM",
-          "GROUP_SUM",
-          "GROUP_SUM",
-          "GROUP_SUM",
-          "GROUP_SUM"
+          "TRIM_SPACES",
+          "COMPUTE_TAX"
         ],
-        "elapsed_s": 23.2
+        "elapsed_s": 25.1
       },
       {
         "job_id": 21,
@@ -46,13 +46,13 @@
         "llm_calls": 5,
         "primitive_steps": 5,
         "token_path": [
+          "PARSE_DATE",
+          "PARSE_CURRENCY",
           "GROUP_SUM",
-          "GROUP_SUM",
-          "GROUP_SUM",
-          "GROUP_SUM",
-          "GROUP_SUM"
+          "TRIM_SPACES",
+          "COMPUTE_TAX"
         ],
-        "elapsed_s": 24.0
+        "elapsed_s": 24.9
       },
       {
         "job_id": 22,
@@ -62,13 +62,13 @@
         "llm_calls": 5,
         "primitive_steps": 5,
         "token_path": [
+          "PARSE_DATE",
+          "PARSE_CURRENCY",
           "GROUP_SUM",
-          "GROUP_SUM",
-          "GROUP_SUM",
-          "GROUP_SUM",
-          "GROUP_SUM"
+          "TRIM_SPACES",
+          "COMPUTE_TAX"
         ],
-        "elapsed_s": 22.9
+        "elapsed_s": 24.1
       }
     ]
   },
@@ -90,7 +90,7 @@
           "DEDUP_ROWS",
           "TRIM_SPACES"
         ],
-        "elapsed_s": 17.1
+        "elapsed_s": 18.3
       },
       {
         "job_id": 13,
@@ -100,13 +100,13 @@
         "llm_calls": 5,
         "primitive_steps": 5,
         "token_path": [
-          "GROUP_SUM",
-          "GROUP_SUM",
-          "GROUP_SUM",
-          "GROUP_SUM",
+          "TRIM_SPACES",
+          "DEDUP_ROWS",
+          "FILTER_VALID",
+          "PARSE_CURRENCY",
           "COMPUTE_TAX"
         ],
-        "elapsed_s": 31.9
+        "elapsed_s": 39.9
       },
       {
         "job_id": 21,
@@ -119,10 +119,10 @@
           "TRIM_SPACES",
           "DEDUP_ROWS",
           "FILTER_VALID",
-          "PARSE_DATE",
-          "PARSE_CURRENCY"
+          "PARSE_CURRENCY",
+          "COMPUTE_TAX"
         ],
-        "elapsed_s": 35.0
+        "elapsed_s": 38.4
       },
       {
         "job_id": 22,
@@ -135,10 +135,10 @@
           "TRIM_SPACES",
           "DEDUP_ROWS",
           "FILTER_VALID",
-          "GROUP_SUM",
-          "COMPUTE_TAX"
+          "PARSE_CURRENCY",
+          "NORMALIZE_EMAIL"
         ],
-        "elapsed_s": 34.7
+        "elapsed_s": 36.8
       }
     ]
   },
@@ -146,8 +146,8 @@
     "wins": 3,
     "total": 4,
     "win_pct": 75.0,
-    "avg_llm_calls": 2.5,
-    "avg_steps_per_call": 4.8,
+    "avg_llm_calls": 3.0,
+    "avg_steps_per_call": 3.58,
     "jobs": [
       {
         "job_id": 1,
@@ -155,15 +155,15 @@
         "name": "Clean Spaces & Dedup",
         "won": false,
         "llm_calls": 5,
-        "primitive_steps": 26,
+        "primitive_steps": 13,
         "token_path": [
-          "TOOL_08",
-          "TOOL_05",
-          "TOOL_08",
-          "TOOL_08",
-          "TOOL_08"
+          "TOOL_02",
+          "DEDUP_ROWS",
+          "PARSE_CURRENCY",
+          "SORT_DESC",
+          "TOOL_06"
         ],
-        "elapsed_s": 74.6
+        "elapsed_s": 42.1
       },
       {
         "job_id": 13,
@@ -176,20 +176,22 @@
           "TOOL_08",
           "TOOL_05"
         ],
-        "elapsed_s": 24.2
+        "elapsed_s": 25.5
       },
       {
         "job_id": 21,
         "tier": 3,
         "name": "Enterprise Invoice ETL + Rollup",
         "won": true,
-        "llm_calls": 2,
-        "primitive_steps": 8,
+        "llm_calls": 4,
+        "primitive_steps": 16,
         "token_path": [
+          "TOOL_01",
+          "TOOL_03",
           "TOOL_08",
           "TOOL_05"
         ],
-        "elapsed_s": 22.6
+        "elapsed_s": 52.4
       },
       {
         "job_id": 22,
@@ -201,7 +203,7 @@
         "token_path": [
           "TOOL_08"
         ],
-        "elapsed_s": 15.7
+        "elapsed_s": 16.4
       }
     ]
   }

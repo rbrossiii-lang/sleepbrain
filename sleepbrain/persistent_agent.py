@@ -120,22 +120,41 @@ class PersistentToolAgent:
     def _preview_candidates(
         self,
         cur_rows: List[Dict[str, Any]],
+        target_rows: List[Dict[str, Any]],
         visited: Set[str],
     ) -> Tuple[List[str], Dict[str, List[Dict[str, Any]]]]:
         """
-        Verify-First Sandbox: filter out no-op and already-visited loop tools before calling the LLM,
-        while preserving ALL genuinely state-changing primitives and compiled tools.
+        v8.0 Schema-Safe Verify-First Sandbox:
+          1. Filters out no-op and already-visited loop tools.
+          2. Blocks destructive shortcuts that drop required target columns,
+             invent unwanted columns not in target, or over-filter below target row count.
         """
         cur_fp = generic_fingerprint(cur_rows)
+        cur_keys = set(cur_rows[0].keys()) if cur_rows else set()
+        tgt_keys = set(target_rows[0].keys()) if target_rows else set()
+        tgt_len = len(target_rows)
+
         all_toks = self.library.all_tokens()
         previews: Dict[str, List[Dict[str, Any]]] = {}
         useful: List[str] = []
+        safe: List[str] = []
         for tok in all_toks:
             nxt = run_generic_pipeline(cur_rows, self.library.expand(tok), self.library.primitive_funcs)
             fp = generic_fingerprint(nxt)
             previews[tok] = nxt
             if not self.verify_sandbox or (fp != cur_fp and fp not in visited):
                 useful.append(tok)
+                if not self.verify_sandbox:
+                    safe.append(tok)
+                else:
+                    nxt_keys = set(nxt[0].keys()) if nxt else set()
+                    dropped_required = (cur_keys & tgt_keys) - nxt_keys
+                    invented_unwanted = (nxt_keys - cur_keys) - tgt_keys
+                    over_filtered = len(nxt) < tgt_len
+                    if not dropped_required and not invented_unwanted and not over_filtered:
+                        safe.append(tok)
+        if safe:
+            return safe, previews
         return (useful if useful else all_toks), previews
 
     def solve_job(
@@ -169,7 +188,7 @@ class PersistentToolAgent:
 
         won = False
         for step in range(1, self.max_decisions + 1):
-            useful_tokens, previews = self._preview_candidates(cur_rows, visited)
+            useful_tokens, previews = self._preview_candidates(cur_rows, target_rows, visited)
 
             # Fast-path verification: if a single tool in the library hits the exact target
             # we STILL ask the LLM to pick, giving it clear visibility of the menu.
