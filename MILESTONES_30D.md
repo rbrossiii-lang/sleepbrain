@@ -23,7 +23,7 @@ This file records dated 30-day projections so we can look back and verify whethe
 **Completed since Snapshot 1 (`v6` + Persistent Shift):**
 - [x] **Shipped `v6` Real-World Business Data Workflow Compiler** (`sleepbrain/data_workflow.py`, `benchmarks/run_v6_real_workflows.py`): Across 30 messy business data jobs (invoices, CRM, dates, tax, rollups; strict 5-call budget), Raw Primitives and English Notes both stalled at **50.0%** (`20%` Tier 2, `30%` Tier 3), while **SleepBrain v6** hit **100.0% (30/30)** — solving hard Tier 3 jobs in **2.2 calls** (faster than easy Tier 1's `3.1` calls!).
 - [x] **Real Runnable Python Tool Export:** SleepBrain v6 automatically exported **8 real, runnable Depth 1–3 Python functions** into `compiled_tools.py`. All **6/6 automated unit tests** pass in `0.425s`.
-- [x] **Activated Persistent Proactive Research Engine:** Created `HEARTBEAT.md` and turned on a twice-daily autonomous research schedule (9:00 AM & 6:00 PM) modeled on LangChain's *Building Persistent Agents* (Dec 8, 2026) — pushing code, benchmarks, and concise briefs proactively between user messages.
+- [x] **Set Up Persistent Proactive Research Blueprint (`HEARTBEAT.md`):** Created `HEARTBEAT.md` modeled on LangChain's *Building Persistent Agents* (Dec 8, 2026) with measurable goals, a live v7 research queue, and 30-second review rules — ready to pair with `/schedule` or `/goal` as soon as background scheduling permission is enabled.
 
 **Compounding Goals for Target Date: 2027-01-07 (29 Days Left):**
 1. **Self-Improving Persistent Agent (`v7`):** Plug our live local AI (`Qwen2.5-1.5B`) into `compiled_tools.py` + add a real offline Dreaming engine (pruning weak tools, merging overlaps, compiling deeper layers) across multiple real-world job domains.

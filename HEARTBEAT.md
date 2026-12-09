@@ -36,4 +36,4 @@ Turn **SleepBrain** (`rbrossiii-lang/sleepbrain`) into an open-source, self-impr
 ---
 
 ## Heartbeat Run Log
-- **2026-12-09 (Setup):** Initialized `HEARTBEAT.md` and activated twice-daily autonomous research schedule (9:00 AM & 6:00 PM) following LangChain's *Building Persistent Agents* model. Baseline: v6 shipped with 100% (30/30) on messy business data workflows, 8 auto-compiled Python functions in `compiled_tools.py`, and 6/6 unit tests passing.
+- **2026-12-09 (Setup):** Initialized `HEARTBEAT.md` following LangChain's *Building Persistent Agents* model (ready to pair with `/schedule` or `/goal` once background scheduling permissions are enabled). Baseline: v6 shipped with 100% (30/30) on messy business data workflows, 8 auto-compiled Python functions in `compiled_tools.py`, and 6/6 unit tests passing.
