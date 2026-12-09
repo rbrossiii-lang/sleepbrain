@@ -23,10 +23,12 @@ Turn **SleepBrain** (`rbrossiii-lang/sleepbrain`) into an open-source, self-impr
   Added domain-agnostic safety checks blocking destructive tools that drop required columns, invent unwanted columns, or over-filter rows. Verified by unit tests and live `Qwen2.5-1.5B` re-run (`0%` Raw → `25%` Notes → `75%` SleepBrain, `100%` Enterprise).
 - [x] **v8.1 — Real Multi-File Software Repository Maintenance (`sleepbrain/repo_workflow.py`, `benchmarks/run_v8_repo_maintenance.py`):**
   Graduated SleepBrain onto **30 real multi-file Python repo-hardening tickets** (secret scrubbing, dependency pinning, bare-except fixes, zero-div guards, logging, `/healthz`, CI workflows, release tagging): Raw Primitives & English Notes crashed to **0.0% on Tiers 2–3 (`33.3%` overall)**, while **SleepBrain v8 hit 93.3% overall and 100.0% on hardest Tier 3 Enterprise Release tickets in 2.5 calls** (faster than easy Tier 1's `3.1` calls!), auto-writing **11 runnable Python repo-automation tools** (`compiled_repo_tools.py`, `py_compile=True`).
-- [ ] **v8.2 — Live Local AI (`Qwen2.5-1.5B`) on Real Multi-File Repo Hardening:**
-  Plug `Qwen2.5-1.5B` directly into `compiled_repo_tools.py` so a tiny free local model hardens real broken Python repos in 1–2 calls (and add a value-preservation guard to push simple Tier 1 jobs to 100%).
-- [ ] **v9.0 — Public Launch & Open-Source Benchmark Paper (`docs/LAUNCH_POST.md` + One-Command CLI):**
-  Package `sleepbrain` with a crisp CLI (`sleepbrain bench`) and publish a plain-English technical post contrasting **English-Note Dreaming** vs. **Code-Compiling Sleep** across all 4 domains.
+- [x] **v8.2 — Live Local AI (`Qwen2.5-1.5B`) on Real Multi-File Python Repos + One-Command CLI (`sleepbrain/cli.py`, `benchmarks/run_v8_live_qwen_repos.py`):**
+  Ran live `Qwen2.5-1.5B` on 4 real broken Python repo tickets (5-call cap): Raw `Qwen2.5-1.5B` & `+ English DevOps Checklist` both went **1/4 (25% — 0/3 on ALL hard tickets)**, while **`+ SleepBrain v8` went 3/4 (75% — 100% 3/3 on ALL Tier 2 & Tier 3 Enterprise Release tickets, `py_compile=True` on disk, `7.5×` more engineering steps per AI call, solving Ticket 11 in 1 single call!)**. Also shipped one-command **`sleepbrain bench` CLI** verifying all 3 real-world domains (90 jobs) in **6.36 seconds**!
+- [ ] **v9.0 — Open-Ended Python Skill Synthesis (Next Architectural Leap — `/plan` recommended!):**
+  Graduate beyond fixed primitive menus so SleepBrain can synthesize brand-new parameterized Python helper functions from raw execution traces (e.g., arbitrary repo/data bugs with real `pytest` verification), pushing live local AI to 100% across both simple and complex tasks.
+- [ ] **v9.1 — Public Launch Package (`docs/LAUNCH_POST.md`):**
+  Write the clean plain-English launch post contrasting **English-Note Dreaming** vs. **Code-Compiling Sleep** (ready for January 7, 2027).
 
 ---
 
@@ -34,3 +36,4 @@ Turn **SleepBrain** (`rbrossiii-lang/sleepbrain`) into an open-source, self-impr
 - **2026-12-09 (Setup):** Initialized `HEARTBEAT.md` following LangChain's *Building Persistent Agents* model.
 - **2026-12-09 (`v7` `/goal` Sprint):** Shipped `v7.1–v7.4` (Live `Qwen2.5-1.5B` `0% → 25% → 75%`, `DreamConsolidator`, Server Incident Triage `100%`, interactive dashboard, 9/9 tests).
 - **2026-12-09 (`v8.0–v8.1` Compounding Leap):** Shipped Schema-Safe Verify-First Gate + **Real Multi-File Python Repo Maintenance** (`33.3%` Raw/Notes, `0%` T2–T3 → **`93.3%` SleepBrain v8, `100%` T3 in `2.5` calls**, **11 auto-written Python repo tools**, `py_compile=True`, **11/11 unit tests passing**).
+- **2026-12-09 (`v8.2` Live Local AI on Repos + CLI):** Live `Qwen2.5-1.5B` on real multi-file Python repos: **25% Raw & English Checklist (0/3 hard) → 75% SleepBrain v8 (100% 3/3 hard Enterprise releases, `py_compile=True`, `7.5×` work/call)** + shipped **`sleepbrain bench`** CLI (**6.36s** full reproduction).

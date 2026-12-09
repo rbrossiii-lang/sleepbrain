@@ -27,7 +27,27 @@ def summarize_table_diff(
     cur_rows: List[Dict[str, Any]],
     target_rows: List[Dict[str, Any]],
 ) -> str:
-    """Create a short, LLM-friendly summary of what still differs between current and target rows."""
+    """Create a short, LLM-friendly summary of what still differs between current and target state."""
+    if cur_rows and "path" in cur_rows[0] and "content" in cur_rows[0]:
+        cur_map = {r["path"]: r["content"] for r in cur_rows}
+        tgt_map = {r["path"]: r["content"] for r in target_rows}
+        missing_files = [p for p in tgt_map if p not in cur_map]
+        changed_files = [p for p in tgt_map if p in cur_map and cur_map[p] != tgt_map[p]]
+        missing_lines = []
+        for p in changed_files:
+            t_lines = [ln.strip() for ln in tgt_map[p].splitlines() if ln.strip()]
+            c_lines = set(ln.strip() for ln in cur_map[p].splitlines())
+            for ln in t_lines:
+                if ln not in c_lines:
+                    missing_lines.append(f"{p}: +{ln[:48]}")
+                if len(missing_lines) >= 6:
+                    break
+        return (
+            f"Repo files: current={sorted(cur_map.keys())}, target={sorted(tgt_map.keys())}\n"
+            f"Missing files: {missing_files} | Files needing edits: {changed_files}\n"
+            f"Target lines still needed: {missing_lines}"
+        )
+
     cur_keys = sorted(cur_rows[0].keys()) if cur_rows else []
     tgt_keys = sorted(target_rows[0].keys()) if target_rows else []
     cur_sample = cur_rows[0] if cur_rows else {}
@@ -124,20 +144,31 @@ class PersistentToolAgent:
         visited: Set[str],
     ) -> Tuple[List[str], Dict[str, List[Dict[str, Any]]]]:
         """
-        v8.0 Schema-Safe Verify-First Sandbox:
+        v8.2 Schema-Safe & Regression-Safe Verify-First Sandbox:
           1. Filters out no-op and already-visited loop tools.
-          2. Blocks destructive shortcuts that drop required target columns,
-             invent unwanted columns not in target, or over-filter below target row count.
+          2. Blocks destructive shortcuts that drop required target keys,
+             invent unwanted keys not in target, or over-filter below target count.
+          3. Regression check: avoids tools that break fields/files that ALREADY
+             match the target when non-regressing alternatives exist.
         """
         cur_fp = generic_fingerprint(cur_rows)
         cur_keys = set(cur_rows[0].keys()) if cur_rows else set()
         tgt_keys = set(target_rows[0].keys()) if target_rows else set()
         tgt_len = len(target_rows)
 
+        # Measure which column values already match target (when row counts align)
+        already_matching_cols: Set[str] = set()
+        if len(cur_rows) == tgt_len and cur_rows:
+            for k in cur_keys & tgt_keys:
+                if all(cur_rows[i].get(k) == target_rows[i].get(k) for i in range(tgt_len)):
+                    already_matching_cols.add(k)
+
         all_toks = self.library.all_tokens()
         previews: Dict[str, List[Dict[str, Any]]] = {}
         useful: List[str] = []
         safe: List[str] = []
+        non_regressing: List[str] = []
+
         for tok in all_toks:
             nxt = run_generic_pipeline(cur_rows, self.library.expand(tok), self.library.primitive_funcs)
             fp = generic_fingerprint(nxt)
@@ -146,6 +177,7 @@ class PersistentToolAgent:
                 useful.append(tok)
                 if not self.verify_sandbox:
                     safe.append(tok)
+                    non_regressing.append(tok)
                 else:
                     nxt_keys = set(nxt[0].keys()) if nxt else set()
                     dropped_required = (cur_keys & tgt_keys) - nxt_keys
@@ -153,6 +185,17 @@ class PersistentToolAgent:
                     over_filtered = len(nxt) < tgt_len
                     if not dropped_required and not invented_unwanted and not over_filtered:
                         safe.append(tok)
+                        broke_matching = False
+                        if already_matching_cols and len(nxt) == tgt_len:
+                            for k in already_matching_cols:
+                                if any(nxt[i].get(k) != target_rows[i].get(k) for i in range(tgt_len)):
+                                    broke_matching = True
+                                    break
+                        if not broke_matching:
+                            non_regressing.append(tok)
+
+        if non_regressing:
+            return non_regressing, previews
         if safe:
             return safe, previews
         return (useful if useful else all_toks), previews

@@ -1,0 +1,2 @@
+[console_scripts]
+sleepbrain = sleepbrain.cli:main

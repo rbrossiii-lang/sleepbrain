@@ -1,0 +1,219 @@
+{
+  "Raw Qwen2.5-1.5B": {
+    "wins": 1,
+    "total": 4,
+    "win_pct": 25.0,
+    "avg_llm_calls": 4.25,
+    "avg_steps_per_call": 1.0,
+    "jobs": [
+      {
+        "job_id": 1,
+        "tier": 1,
+        "name": "Clean & Fix Bare Except (Billing)",
+        "won": true,
+        "llm_calls": 2,
+        "primitive_steps": 2,
+        "token_path": [
+          "FIX_BARE_EXCEPT",
+          "STRIP_TRAILING_WS"
+        ],
+        "py_compile_ok": true,
+        "elapsed_s": 12.7
+      },
+      {
+        "job_id": 11,
+        "tier": 2,
+        "name": "Hygiene + Security + Guard (Billing)",
+        "won": false,
+        "llm_calls": 5,
+        "primitive_steps": 5,
+        "token_path": [
+          "ADD_ZERO_DIV_GUARD",
+          "FIX_BARE_EXCEPT",
+          "SCRUB_SECRETS",
+          "ADD_RELEASE_VERSION",
+          "ADD_CI_WORKFLOW"
+        ],
+        "py_compile_ok": false,
+        "elapsed_s": 41.0
+      },
+      {
+        "job_id": 21,
+        "tier": 3,
+        "name": "Full Prod Release Hardening (Billing)",
+        "won": false,
+        "llm_calls": 5,
+        "primitive_steps": 5,
+        "token_path": [
+          "ADD_CI_WORKFLOW",
+          "ADD_ZERO_DIV_GUARD",
+          "ADD_RELEASE_VERSION",
+          "ADD_HEALTH_ROUTE",
+          "FIX_BARE_EXCEPT"
+        ],
+        "py_compile_ok": false,
+        "elapsed_s": 35.0
+      },
+      {
+        "job_id": 22,
+        "tier": 3,
+        "name": "Full Prod Release Hardening (Analytics)",
+        "won": false,
+        "llm_calls": 5,
+        "primitive_steps": 5,
+        "token_path": [
+          "ADD_CI_WORKFLOW",
+          "ADD_RELEASE_VERSION",
+          "FIX_BARE_EXCEPT",
+          "ADD_ZERO_DIV_GUARD",
+          "ADD_HEALTH_ROUTE"
+        ],
+        "py_compile_ok": false,
+        "elapsed_s": 36.2
+      }
+    ]
+  },
+  "Qwen2.5-1.5B + English Checklist": {
+    "wins": 1,
+    "total": 4,
+    "win_pct": 25.0,
+    "avg_llm_calls": 4.25,
+    "avg_steps_per_call": 1.0,
+    "jobs": [
+      {
+        "job_id": 1,
+        "tier": 1,
+        "name": "Clean & Fix Bare Except (Billing)",
+        "won": true,
+        "llm_calls": 2,
+        "primitive_steps": 2,
+        "token_path": [
+          "FIX_BARE_EXCEPT",
+          "STRIP_TRAILING_WS"
+        ],
+        "py_compile_ok": true,
+        "elapsed_s": 14.9
+      },
+      {
+        "job_id": 11,
+        "tier": 2,
+        "name": "Hygiene + Security + Guard (Billing)",
+        "won": false,
+        "llm_calls": 5,
+        "primitive_steps": 5,
+        "token_path": [
+          "STRIP_TRAILING_WS",
+          "FIX_BARE_EXCEPT",
+          "ADD_ZERO_DIV_GUARD",
+          "SCRUB_SECRETS",
+          "PIN_REQUIREMENTS"
+        ],
+        "py_compile_ok": false,
+        "elapsed_s": 44.6
+      },
+      {
+        "job_id": 21,
+        "tier": 3,
+        "name": "Full Prod Release Hardening (Billing)",
+        "won": false,
+        "llm_calls": 5,
+        "primitive_steps": 5,
+        "token_path": [
+          "ADD_CI_WORKFLOW",
+          "STRIP_TRAILING_WS",
+          "FIX_BARE_EXCEPT",
+          "SCRUB_SECRETS",
+          "PIN_REQUIREMENTS"
+        ],
+        "py_compile_ok": false,
+        "elapsed_s": 47.2
+      },
+      {
+        "job_id": 22,
+        "tier": 3,
+        "name": "Full Prod Release Hardening (Analytics)",
+        "won": false,
+        "llm_calls": 5,
+        "primitive_steps": 5,
+        "token_path": [
+          "ADD_CI_WORKFLOW",
+          "STRIP_TRAILING_WS",
+          "FIX_BARE_EXCEPT",
+          "SCRUB_SECRETS",
+          "PIN_REQUIREMENTS"
+        ],
+        "py_compile_ok": false,
+        "elapsed_s": 47.9
+      }
+    ]
+  },
+  "Qwen2.5-1.5B + SleepBrain v8": {
+    "wins": 3,
+    "total": 4,
+    "win_pct": 75.0,
+    "avg_llm_calls": 3.0,
+    "avg_steps_per_call": 7.5,
+    "jobs": [
+      {
+        "job_id": 1,
+        "tier": 1,
+        "name": "Clean & Fix Bare Except (Billing)",
+        "won": false,
+        "llm_calls": 5,
+        "primitive_steps": 37,
+        "token_path": [
+          "REPO_TOOL_07",
+          "REPO_TOOL_09",
+          "REPO_TOOL_05",
+          "REPO_TOOL_10",
+          "REPO_TOOL_07"
+        ],
+        "py_compile_ok": false,
+        "elapsed_s": 87.1
+      },
+      {
+        "job_id": 11,
+        "tier": 2,
+        "name": "Hygiene + Security + Guard (Billing)",
+        "won": true,
+        "llm_calls": 1,
+        "primitive_steps": 7,
+        "token_path": [
+          "REPO_TOOL_07"
+        ],
+        "py_compile_ok": true,
+        "elapsed_s": 25.4
+      },
+      {
+        "job_id": 21,
+        "tier": 3,
+        "name": "Full Prod Release Hardening (Billing)",
+        "won": true,
+        "llm_calls": 3,
+        "primitive_steps": 23,
+        "token_path": [
+          "REPO_TOOL_05",
+          "REPO_TOOL_07",
+          "REPO_TOOL_10"
+        ],
+        "py_compile_ok": true,
+        "elapsed_s": 44.4
+      },
+      {
+        "job_id": 22,
+        "tier": 3,
+        "name": "Full Prod Release Hardening (Analytics)",
+        "won": true,
+        "llm_calls": 3,
+        "primitive_steps": 23,
+        "token_path": [
+          "REPO_TOOL_05",
+          "REPO_TOOL_07",
+          "REPO_TOOL_10"
+        ],
+        "py_compile_ok": true,
+        "elapsed_s": 45.1
+      }
+    ]
+  }
+}

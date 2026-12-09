@@ -16,5 +16,8 @@ dependencies = [
 local-llm = ["llama-cpp-python"]
 minigrid = ["minigrid", "gymnasium"]
 
+[project.scripts]
+sleepbrain = "sleepbrain.cli:main"
+
 [tool.setuptools.packages.find]
 include = ["sleepbrain*"]

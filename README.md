@@ -23,24 +23,21 @@ The **exact same** Sleep compiler & `DreamConsolidator` tested across 4 complete
 ---
 
 ## Live Local AI Proof (`Qwen2.5-1.5B-Instruct`, Zero API Keys)
-Tested **one live local open-source model** (`models/qwen2.5-1.5b-instruct-q4_k_m.gguf`) head-to-head on 4 messy business data pipelines under a strict **5-call budget** (`benchmarks/run_v7_live_qwen.py`):
+Tested **one live local open-source model** (`models/qwen2.5-1.5b-instruct-q4_k_m.gguf`) head-to-head across TWO real-world domains under a strict **5-call budget**:
 
-| Condition (Same Live `Qwen2.5-1.5B`, Max 5 Calls) | Overall Wins | Hard Enterprise Jobs (T2–T3) | Avg LLM Calls |
-|---|---:|---:|---:|
-| **Raw `Qwen2.5-1.5B`** (Primitives only) | `0/4` (`0.0%`) | `0/3` (`0.0%`) | `5.00` |
-| **`Qwen2.5-1.5B` + English Notes** (Written playbook) | `1/4` (`25.0%`) | `0/3` (`0.0%`) | `4.25` |
-| **`Qwen2.5-1.5B` + SleepBrain** (Compiled Python Tools) | **`3/4` (`75.0%`)** | **`3/3` (`100.0%`)** | **`2.50–3.00`** |
+| Live Benchmark (Same `Qwen2.5-1.5B`, Max 5 Calls) | Raw AI | + English Notes | **+ SleepBrain v8** | Hard Enterprise Jobs (T2–T3) | Work / Call |
+|---|---:|---:|---:|---:|---:|
+| **Business Data Pipelines** (`benchmarks/run_v7_live_qwen.py`) | `0/4` (`0%`) | `1/4` (`25%`) | **`3/4` (`75%`)** | **`3/3` (`100%`)** | **`4.8×`** |
+| **Real Multi-File Python Repos** (`benchmarks/run_v8_live_qwen_repos.py`) | `1/4` (`25%`) | `1/4` (`25%`) | **`3/4` (`75%`)** | **`3/3` (`100%`, `py_compile=True`)** | **`7.5×`** |
 
-* Solved **Enterprise CRM ETL + Rollup** in **1 single LLM call** (`tool_08()`).
+* Hardened a 6-step multi-file Python repo (`Ticket 11`) in **1 single LLM call** (`REPO_TOOL_07`) and solved **Enterprise CRM ETL** in **1 single LLM call** (`TOOL_08`).
 
 ---
 
-## Quick Start
+## Quick Start (Reproduce All Real-World Domains in 6 Seconds)
 ```bash
 pip install -e .
-python3 -m unittest discover -s tests -v
-python3 benchmarks/run_v8_repo_maintenance.py
-python3 benchmarks/run_v7_ops_triage.py
-python3 benchmarks/run_v6_real_workflows.py
-python3 benchmarks/run_v7_live_qwen.py   # Requires local Qwen2.5-1.5B GGUF in models/
+sleepbrain bench                         # Runs 90 real jobs across 3 domains in ~6s
+python3 -m unittest discover -s tests -v # Runs full 11-test suite
+python3 benchmarks/run_v8_live_qwen_repos.py   # Live local Qwen2.5-1.5B on real repos
 ```
