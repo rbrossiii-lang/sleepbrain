@@ -1,0 +1,212 @@
+{
+  "domain": "ops_incident_triage",
+  "budget_calls": 5,
+  "raw_primitives": {
+    "overall_win_pct": 56.7,
+    "tiers": {
+      "tier_1": {
+        "win_pct": 100.0,
+        "wins": 10,
+        "total": 10,
+        "avg_calls": 2.9,
+        "avg_steps": 2.9
+      },
+      "tier_2": {
+        "win_pct": 60.0,
+        "wins": 6,
+        "total": 10,
+        "avg_calls": 4.5,
+        "avg_steps": 4.5
+      },
+      "tier_3": {
+        "win_pct": 10.0,
+        "wins": 1,
+        "total": 10,
+        "avg_calls": 5.0,
+        "avg_steps": 5.0
+      }
+    }
+  },
+  "english_notes": {
+    "overall_win_pct": 56.7,
+    "tiers": {
+      "tier_1": {
+        "win_pct": 100.0,
+        "wins": 10,
+        "total": 10,
+        "avg_calls": 2.9,
+        "avg_steps": 2.9
+      },
+      "tier_2": {
+        "win_pct": 60.0,
+        "wins": 6,
+        "total": 10,
+        "avg_calls": 4.5,
+        "avg_steps": 4.5
+      },
+      "tier_3": {
+        "win_pct": 10.0,
+        "wins": 1,
+        "total": 10,
+        "avg_calls": 5.0,
+        "avg_steps": 5.0
+      }
+    }
+  },
+  "sleepbrain_v7": {
+    "overall_win_pct": 100.0,
+    "tiers": {
+      "tier_1": {
+        "win_pct": 100.0,
+        "wins": 10,
+        "total": 10,
+        "avg_calls": 2.9,
+        "avg_steps": 2.9
+      },
+      "tier_2": {
+        "win_pct": 100.0,
+        "wins": 10,
+        "total": 10,
+        "avg_calls": 4.2,
+        "avg_steps": 5.1
+      },
+      "tier_3": {
+        "win_pct": 100.0,
+        "wins": 10,
+        "total": 10,
+        "avg_calls": 3.9,
+        "avg_steps": 7.1
+      }
+    }
+  },
+  "compiled_tools_count": 8,
+  "max_depth": 3,
+  "dream_reports": [
+    {
+      "day": 1,
+      "domain": "ops_incident_triage",
+      "compiled": [
+        "OPS_TOOL_01",
+        "OPS_TOOL_02"
+      ],
+      "merged": [],
+      "pruned": [],
+      "active_tools": 2,
+      "max_depth": 1
+    },
+    {
+      "day": 2,
+      "domain": "ops_incident_triage",
+      "compiled": [
+        "OPS_TOOL_03",
+        "OPS_TOOL_04"
+      ],
+      "merged": [],
+      "pruned": [],
+      "active_tools": 4,
+      "max_depth": 2
+    },
+    {
+      "day": 3,
+      "domain": "ops_incident_triage",
+      "compiled": [
+        "OPS_TOOL_05",
+        "OPS_TOOL_06",
+        "OPS_TOOL_07",
+        "OPS_TOOL_08"
+      ],
+      "merged": [],
+      "pruned": [],
+      "active_tools": 8,
+      "max_depth": 3
+    }
+  ],
+  "tools": [
+    {
+      "name": "OPS_TOOL_01",
+      "depth": 1,
+      "steps": 2,
+      "body": [
+        "STRIP_NOISE",
+        "MASK_SECRETS"
+      ],
+      "uses": 5
+    },
+    {
+      "name": "OPS_TOOL_02",
+      "depth": 1,
+      "steps": 2,
+      "body": [
+        "STRIP_NOISE",
+        "PARSE_STATUS"
+      ],
+      "uses": 20
+    },
+    {
+      "name": "OPS_TOOL_03",
+      "depth": 2,
+      "steps": 4,
+      "body": [
+        "OPS_TOOL_02",
+        "TAG_SEVERITY",
+        "MASK_SECRETS"
+      ],
+      "uses": 14
+    },
+    {
+      "name": "OPS_TOOL_04",
+      "depth": 1,
+      "steps": 2,
+      "body": [
+        "NORMALIZE_SERVICE",
+        "DROP_HEALTHCHECKS"
+      ],
+      "uses": 12
+    },
+    {
+      "name": "OPS_TOOL_05",
+      "depth": 3,
+      "steps": 8,
+      "body": [
+        "OPS_TOOL_04",
+        "OPS_TOOL_03",
+        "GROUP_INCIDENTS",
+        "RANK_CRITICAL"
+      ],
+      "uses": 3
+    },
+    {
+      "name": "OPS_TOOL_06",
+      "depth": 2,
+      "steps": 6,
+      "body": [
+        "OPS_TOOL_04",
+        "PARSE_STATUS",
+        "FILTER_ERRORS",
+        "TAG_SEVERITY",
+        "GROUP_INCIDENTS"
+      ],
+      "uses": 2
+    },
+    {
+      "name": "OPS_TOOL_07",
+      "depth": 3,
+      "steps": 5,
+      "body": [
+        "OPS_TOOL_03",
+        "DROP_HEALTHCHECKS"
+      ],
+      "uses": 3
+    },
+    {
+      "name": "OPS_TOOL_08",
+      "depth": 3,
+      "steps": 5,
+      "body": [
+        "OPS_TOOL_03",
+        "FILTER_ERRORS"
+      ],
+      "uses": 3
+    }
+  ]
+}

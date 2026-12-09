@@ -1,0 +1,208 @@
+{
+  "Raw Qwen2.5-1.5B": {
+    "wins": 0,
+    "total": 4,
+    "win_pct": 0.0,
+    "avg_llm_calls": 5.0,
+    "avg_steps_per_call": 1.0,
+    "jobs": [
+      {
+        "job_id": 1,
+        "tier": 1,
+        "name": "Clean Spaces & Dedup",
+        "won": false,
+        "llm_calls": 5,
+        "primitive_steps": 5,
+        "token_path": [
+          "DEDUP_ROWS",
+          "FILTER_VALID",
+          "PARSE_DATE",
+          "PARSE_CURRENCY",
+          "NORMALIZE_EMAIL"
+        ],
+        "elapsed_s": 35.8
+      },
+      {
+        "job_id": 13,
+        "tier": 2,
+        "name": "End-to-End Invoice Rollup",
+        "won": false,
+        "llm_calls": 5,
+        "primitive_steps": 5,
+        "token_path": [
+          "GROUP_SUM",
+          "GROUP_SUM",
+          "GROUP_SUM",
+          "GROUP_SUM",
+          "GROUP_SUM"
+        ],
+        "elapsed_s": 23.2
+      },
+      {
+        "job_id": 21,
+        "tier": 3,
+        "name": "Enterprise Invoice ETL + Rollup",
+        "won": false,
+        "llm_calls": 5,
+        "primitive_steps": 5,
+        "token_path": [
+          "GROUP_SUM",
+          "GROUP_SUM",
+          "GROUP_SUM",
+          "GROUP_SUM",
+          "GROUP_SUM"
+        ],
+        "elapsed_s": 24.0
+      },
+      {
+        "job_id": 22,
+        "tier": 3,
+        "name": "Enterprise CRM ETL + Rollup",
+        "won": false,
+        "llm_calls": 5,
+        "primitive_steps": 5,
+        "token_path": [
+          "GROUP_SUM",
+          "GROUP_SUM",
+          "GROUP_SUM",
+          "GROUP_SUM",
+          "GROUP_SUM"
+        ],
+        "elapsed_s": 22.9
+      }
+    ]
+  },
+  "Qwen2.5-1.5B + English Notes": {
+    "wins": 1,
+    "total": 4,
+    "win_pct": 25.0,
+    "avg_llm_calls": 4.25,
+    "avg_steps_per_call": 1.0,
+    "jobs": [
+      {
+        "job_id": 1,
+        "tier": 1,
+        "name": "Clean Spaces & Dedup",
+        "won": true,
+        "llm_calls": 2,
+        "primitive_steps": 2,
+        "token_path": [
+          "DEDUP_ROWS",
+          "TRIM_SPACES"
+        ],
+        "elapsed_s": 17.1
+      },
+      {
+        "job_id": 13,
+        "tier": 2,
+        "name": "End-to-End Invoice Rollup",
+        "won": false,
+        "llm_calls": 5,
+        "primitive_steps": 5,
+        "token_path": [
+          "GROUP_SUM",
+          "GROUP_SUM",
+          "GROUP_SUM",
+          "GROUP_SUM",
+          "COMPUTE_TAX"
+        ],
+        "elapsed_s": 31.9
+      },
+      {
+        "job_id": 21,
+        "tier": 3,
+        "name": "Enterprise Invoice ETL + Rollup",
+        "won": false,
+        "llm_calls": 5,
+        "primitive_steps": 5,
+        "token_path": [
+          "TRIM_SPACES",
+          "DEDUP_ROWS",
+          "FILTER_VALID",
+          "PARSE_DATE",
+          "PARSE_CURRENCY"
+        ],
+        "elapsed_s": 35.0
+      },
+      {
+        "job_id": 22,
+        "tier": 3,
+        "name": "Enterprise CRM ETL + Rollup",
+        "won": false,
+        "llm_calls": 5,
+        "primitive_steps": 5,
+        "token_path": [
+          "TRIM_SPACES",
+          "DEDUP_ROWS",
+          "FILTER_VALID",
+          "GROUP_SUM",
+          "COMPUTE_TAX"
+        ],
+        "elapsed_s": 34.7
+      }
+    ]
+  },
+  "Qwen2.5-1.5B + SleepBrain v7": {
+    "wins": 3,
+    "total": 4,
+    "win_pct": 75.0,
+    "avg_llm_calls": 2.5,
+    "avg_steps_per_call": 4.8,
+    "jobs": [
+      {
+        "job_id": 1,
+        "tier": 1,
+        "name": "Clean Spaces & Dedup",
+        "won": false,
+        "llm_calls": 5,
+        "primitive_steps": 26,
+        "token_path": [
+          "TOOL_08",
+          "TOOL_05",
+          "TOOL_08",
+          "TOOL_08",
+          "TOOL_08"
+        ],
+        "elapsed_s": 74.6
+      },
+      {
+        "job_id": 13,
+        "tier": 2,
+        "name": "End-to-End Invoice Rollup",
+        "won": true,
+        "llm_calls": 2,
+        "primitive_steps": 8,
+        "token_path": [
+          "TOOL_08",
+          "TOOL_05"
+        ],
+        "elapsed_s": 24.2
+      },
+      {
+        "job_id": 21,
+        "tier": 3,
+        "name": "Enterprise Invoice ETL + Rollup",
+        "won": true,
+        "llm_calls": 2,
+        "primitive_steps": 8,
+        "token_path": [
+          "TOOL_08",
+          "TOOL_05"
+        ],
+        "elapsed_s": 22.6
+      },
+      {
+        "job_id": 22,
+        "tier": 3,
+        "name": "Enterprise CRM ETL + Rollup",
+        "won": true,
+        "llm_calls": 1,
+        "primitive_steps": 6,
+        "token_path": [
+          "TOOL_08"
+        ],
+        "elapsed_s": 15.7
+      }
+    ]
+  }
+}

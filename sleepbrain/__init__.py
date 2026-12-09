@@ -1,4 +1,4 @@
-"""SleepBrain v0.5 — Verify-First & Executable Sleep-Skill Compilation Co-Processor."""
+"""SleepBrain v0.7 — Persistent Self-Compiling Agent Engine (Verify-First + Code-Compiling Sleep)."""
 
 from sleepbrain.world import (
     World,
@@ -21,8 +21,32 @@ from sleepbrain.compiler import (
     SleepSkillCompiler,
     ProceduralSolver,
 )
+from sleepbrain.data_workflow import (
+    DataJob,
+    DataToolLibrary,
+    DataSkillCompiler,
+    DataWorkflowSolver,
+    generate_data_curriculum,
+)
+from sleepbrain.dreamer import (
+    DreamTool,
+    TraceRecord,
+    DreamReport,
+    PersistentToolLibrary,
+    DreamConsolidator,
+)
+from sleepbrain.persistent_agent import (
+    LocalWorkflowLLMAdapter,
+    PersistentToolAgent,
+)
+from sleepbrain.ops_workflow import (
+    OpsJob,
+    GenericWorkflowSolver,
+    generate_ops_curriculum,
+    make_ops_library,
+)
 
-__version__ = "0.5.0"
+__version__ = "0.7.0"
 
 __all__ = [
     "World",
@@ -43,4 +67,21 @@ __all__ = [
     "SkillLibrary",
     "SleepSkillCompiler",
     "ProceduralSolver",
+    "DataJob",
+    "DataToolLibrary",
+    "DataSkillCompiler",
+    "DataWorkflowSolver",
+    "generate_data_curriculum",
+    "DreamTool",
+    "TraceRecord",
+    "DreamReport",
+    "PersistentToolLibrary",
+    "DreamConsolidator",
+    "LocalWorkflowLLMAdapter",
+    "PersistentToolAgent",
+    "OpsJob",
+    "GenericWorkflowSolver",
+    "generate_ops_curriculum",
+    "make_ops_library",
 ]
+

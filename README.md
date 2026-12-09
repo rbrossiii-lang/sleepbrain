@@ -1,31 +1,36 @@
-# SleepBrain v5: Executable Sleep Skill Compilation ("Beyond Note-Taking")
+# SleepBrain v7: Persistent Self-Compiling Agent Engine ("Code-Compiling Sleep")
 
 ## Why We Built This
-On December 7, 2026, Epoch AI reported that frontier AI models (Gemini 4, Claude Fable 5.2) can now improve from practice on board games by **writing and revising English notes**—but explicitly warned that **procedural skill learning** (getting better at *doing* multi-step procedures where English notes don't help) remains unsolved.
+Most persistent agents in late 2026 "dream" by tidying up **written English notes** — which Epoch AI's December 7, 2026 EBR-bench report showed hits a hard ceiling on **procedural, multi-step work**.
 
-**SleepBrain** bridges both gaps in one installable Python package (`pip install -e .`):
-1. **Verify-First Gate (v4):** Spots fake flickering noise, catches contradictions, and isolates delayed cause-and-effect before committing rules (eliminating the **26×–270× false-rule gap** we measured across 230 real ARC-AGI-3 human vs. frontier-AI trajectories).
-2. **Executable Sleep Skill Compilation (v5):** Instead of stuffing English bullet points into a prompt, **SleepBrain** replays winning traces offline during Sleep, compresses recurring multi-step combos into **verified executable skills**, and stacks **Depth-2 through Depth-5 composite skills** on top of earlier skills—turning 138-step procedures into 11-click reflexes.
-
----
-
-## v5 Headline Result: The "Note-Proof" 30-Level Benchmark (`benchmarks/run_v5_procedural.py`)
-All three learners get the **exact same 15-decision budget per level** on a 30-level visual blueprint curriculum:
-
-| Curriculum Tier (Max 15 Decisions) | Raw Primitives | English Notes *(Epoch AI style)* | **SleepBrain v5 (Executable Sleep Compiler)** |
-|---|---:|---:|---:|
-| **Tier 1 (5–15 raw steps)** | `100.0%` (`8.4` dec) | `100.0%` (`8.4` dec) | **`100.0%`** (`8.4` dec) |
-| **Tier 2 (20–44 raw steps)** | `0.0%` (`15.0` dec) | `0.0%` (`15.0` dec) | **`100.0%`** (**`8.2` dec**) |
-| **Tier 3 (48–138 raw steps)** | `0.0%` (`15.0` dec) | `0.0%` (`15.0` dec) | **`100.0%`** (**`6.7` dec — faster than Tier 1!**) |
-| **ALL 30 LEVELS** | `33.3%` | `33.3%` | **`100.0%` (`7.8` avg decisions)** |
-
-* **Level 30 Highlight (`Grand 8-Stamp Courtyard`):** **138 raw primitive steps** solved in **11 decisions (`12.5×` compression)** using a **5-level-deep skill hierarchy** self-compiled during Sleep (`compiled_skills.json`).
+**SleepBrain** goes one level deeper in a single installable Python package (`pip install -e .`):
+1. **Verify-First Sandbox Gate (v4):** Eliminates false world-model rules and repeat loops before trusting any action (closing the **26×–270× false-rule gap** measured across 230 real ARC-AGI-3 human vs. frontier-AI runs).
+2. **Executable Code-Compiling Sleep (v5–v6):** Replays winning traces offline during Sleep, compiles recurring multi-step workflows into **real, runnable Python functions** (`compiled_tools.py`, `compiled_ops_tools.py`), and stacks Depth-2 & Depth-3 composite tools on top of earlier ones.
+3. **Persistent Dreaming Consolidator (v7):** Domain-agnostic offline Dreamer (`sleepbrain/dreamer.py`) that persists execution traces (`traces.jsonl`), compiles new tools, merges duplicates with parent rewiring, and prunes stale unused leaf tools safely.
 
 ---
 
-## v4 Cross-Domain & Live Local AI Results
-- **Unified 30-World Cross-Domain Benchmark (`benchmarks/run_all.py`):** One untouched `SleepBrain` won **100% (30/30)** across Mystery Control Panels (**+27.9%** faster), Mystery Alchemy Labs (**+61.2%** faster), and Delayed Real-Number Reactors (**+40.2%** faster) — **+48.2% faster overall**.
-- **Live Local AI Test (`Qwen2.5-1.5B-Instruct`, zero API keys):** Raw `Qwen2.5-1.5B` went **0/3**, while **`Qwen2.5-1.5B + SleepBrain`** went **2/2 (100% wins)** and got **22% faster** from World 0 (`23` steps) to World 1 (`18` steps) after Sleep.
+## v7.1 Headline Result: Live Local AI (`Qwen2.5-1.5B-Instruct`, Zero API Keys)
+Tested **one live local open-source model** (`models/qwen2.5-1.5b-instruct-q4_k_m.gguf`) head-to-head on 4 messy business data pipelines under a strict **5-call budget** (`benchmarks/run_v7_live_qwen.py`):
+
+| Condition (Same Live `Qwen2.5-1.5B`, Max 5 Calls) | Overall Wins | Hard Enterprise Jobs (T2–T3) | Avg LLM Calls | Work Done / Call |
+|---|---:|---:|---:|---:|
+| **Raw `Qwen2.5-1.5B`** (Primitives only) | `0/4` (`0.0%`) | `0/3` (`0.0%`) | `5.00` | `1.0×` |
+| **`Qwen2.5-1.5B` + English Notes** (Written playbook) | `1/4` (`25.0%`) | `0/3` (`0.0%`) | `4.25` | `1.0×` |
+| **`Qwen2.5-1.5B` + SleepBrain v7** (Compiled Python Tools) | **`3/4` (`75.0%`)** | **`3/3` (`100.0%`)** | **`2.50`** | **`4.8×`** |
+
+* Solved **Enterprise CRM ETL + Rollup** in **1 single LLM call** (`tool_08()`) and **Enterprise Invoice ETL + Rollup** in **2 LLM calls** (`tool_08() -> tool_05()`).
+
+---
+
+## v6 & v7.3 Cross-Domain Generalization (Zero Core Compiler Changes)
+The **exact same** Sleep compiler & `DreamConsolidator` tested across two completely different real-world domains (30 jobs each, strict 5-call cap):
+
+| Domain (30 Jobs, Max 5 Calls) | Raw Primitives | English Notes | **SleepBrain v6/v7** | Auto-Written Python Tools |
+|---|---:|---:|---:|---|
+| **Business Data & Invoices** (`benchmarks/run_v6_real_workflows.py`) | `50.0%` (`30%` T3) | `50.0%` (`30%` T3) | **`100.0%` (30/30)** — T3 in **`2.2` calls** | **8 runnable functions** (`compiled_tools.py`, Depth 3) |
+| **Server Log & Incident Triage** (`benchmarks/run_v7_ops_triage.py`) | `56.7%` (`10%` T3) | `56.7%` (`10%` T3) | **`100.0%` (30/30)** — T3 in **`3.9` calls** | **8 runnable functions** (`compiled_ops_tools.py`, Depth 3) |
+| **Visual Procedural Blueprints** (`benchmarks/run_v5_procedural.py`) | `33.3%` (`0%` T2–T3) | `33.3%` (`0%` T2–T3) | **`100.0%` (30/30)** — 138 steps in **11 clicks** | **5-level hierarchy** (`compiled_skills.json`) |
 
 ---
 
@@ -33,6 +38,7 @@ All three learners get the **exact same 15-decision budget per level** on a 30-l
 ```bash
 pip install -e .
 python3 -m unittest discover -s tests -v
-python3 benchmarks/run_v5_procedural.py
-python3 benchmarks/run_all.py
+python3 benchmarks/run_v6_real_workflows.py
+python3 benchmarks/run_v7_ops_triage.py
+python3 benchmarks/run_v7_live_qwen.py   # Requires local Qwen2.5-1.5B GGUF in models/
 ```
