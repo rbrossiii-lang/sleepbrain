@@ -16,3 +16,17 @@ This file records dated 30-day projections so we can look back and verify whethe
 1. **Visual v5 Blueprint Demo:** Upgrade our interactive web demo so anyone can literally watch Raw AI + English Notes stall halfway through a drawing while SleepBrain v5 compiles `SKILL_01 → SKILL_09` and snaps Level 30 together in 11 clicks!
 2. **LLM-Guided Skill Selection + Real Code/Workflow Domain:** Plug our live AI model directly into the v5 compiled skill toolkit and port Executable Sleep Compilation onto a real-world software/data-transformation workflow.
 3. **Public Launch & Writeup:** Publish a crisp plain-English technical post contrasting Epoch AI's note-taking ceiling against SleepBrain's Executable Sleep Compilation.
+
+---
+
+## Snapshot 2 — Logged: 2026-12-09 | Target Date: 2027-01-07
+**Completed since Snapshot 1 (`v6` + Persistent Shift):**
+- [x] **Shipped `v6` Real-World Business Data Workflow Compiler** (`sleepbrain/data_workflow.py`, `benchmarks/run_v6_real_workflows.py`): Across 30 messy business data jobs (invoices, CRM, dates, tax, rollups; strict 5-call budget), Raw Primitives and English Notes both stalled at **50.0%** (`20%` Tier 2, `30%` Tier 3), while **SleepBrain v6** hit **100.0% (30/30)** — solving hard Tier 3 jobs in **2.2 calls** (faster than easy Tier 1's `3.1` calls!).
+- [x] **Real Runnable Python Tool Export:** SleepBrain v6 automatically exported **8 real, runnable Depth 1–3 Python functions** into `compiled_tools.py`. All **6/6 automated unit tests** pass in `0.425s`.
+- [x] **Activated Persistent Proactive Research Engine:** Created `HEARTBEAT.md` and turned on a twice-daily autonomous research schedule (9:00 AM & 6:00 PM) modeled on LangChain's *Building Persistent Agents* (Dec 8, 2026) — pushing code, benchmarks, and concise briefs proactively between user messages.
+
+**Compounding Goals for Target Date: 2027-01-07 (29 Days Left):**
+1. **Self-Improving Persistent Agent (`v7`):** Plug our live local AI (`Qwen2.5-1.5B`) into `compiled_tools.py` + add a real offline Dreaming engine (pruning weak tools, merging overlaps, compiling deeper layers) across multiple real-world job domains.
+2. **Compounding Tool Library:** Grow from 8 auto-compiled Python functions to a self-pruning, multi-domain skill library where Day 20 jobs take a fraction of the effort of Day 1 jobs.
+3. **Public Launch & Benchmark:** Publish a clean, reproducible open-source release on `rbrossiii-lang/sleepbrain` proving **Code-Compiling Sleep** beats **English-Note Dreaming**.
+
