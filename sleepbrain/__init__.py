@@ -51,8 +51,17 @@ from sleepbrain.repo_workflow import (
     make_repo_library,
     materialize_and_compile_repo,
 )
+from sleepbrain.open_benchmark import OpenTask, generate_open_curriculum
+from sleepbrain.synthesizer import (
+    ASTSafetyGate,
+    SafeSandboxRunner,
+    SynthesizedSkill,
+    OpenSkillLibrary,
+    OpenSkillSynthesizer,
+)
+from sleepbrain.open_agent import LocalCodeLLMAdapter, OpenCodeAgent
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 
 __all__ = [
     "World",
@@ -93,5 +102,14 @@ __all__ = [
     "generate_repo_curriculum",
     "make_repo_library",
     "materialize_and_compile_repo",
+    "OpenTask",
+    "generate_open_curriculum",
+    "ASTSafetyGate",
+    "SafeSandboxRunner",
+    "SynthesizedSkill",
+    "OpenSkillLibrary",
+    "OpenSkillSynthesizer",
+    "LocalCodeLLMAdapter",
+    "OpenCodeAgent",
 ]
 

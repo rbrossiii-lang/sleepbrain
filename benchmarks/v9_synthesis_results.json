@@ -1,0 +1,173 @@
+{
+  "synthesized_skills": [
+    "parse_euro_currency",
+    "normalize_us_phone",
+    "redact_pii",
+    "compute_safe_growth",
+    "flatten_nested_dicts",
+    "repair_iso_dates"
+  ],
+  "results": {
+    "Raw Qwen2.5-1.5B": {
+      "wins": 0,
+      "total": 4,
+      "win_pct": 0.0,
+      "t3_wins": 0,
+      "t3_total": 2,
+      "t3_win_pct": 0.0,
+      "avg_code_lines": 11.2,
+      "tasks": [
+        {
+          "task_id": 7,
+          "tier": 2,
+          "name": "Transfer: Euro Invoices (invoice_total)",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 12,
+          "used_skills": [],
+          "elapsed_s": 22.0
+        },
+        {
+          "task_id": 9,
+          "tier": 2,
+          "name": "Transfer: Scrub Audit Logs (log_msg)",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 8,
+          "used_skills": [],
+          "elapsed_s": 40.6
+        },
+        {
+          "task_id": 13,
+          "tier": 3,
+          "name": "Enterprise EU Billing Pipeline",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 17,
+          "used_skills": [],
+          "elapsed_s": 45.2
+        },
+        {
+          "task_id": 16,
+          "tier": 3,
+          "name": "Enterprise Support Escalation Bundle",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 8,
+          "used_skills": [],
+          "elapsed_s": 32.6
+        }
+      ]
+    },
+    "Qwen2.5-1.5B + English Notes": {
+      "wins": 1,
+      "total": 4,
+      "win_pct": 25.0,
+      "t3_wins": 0,
+      "t3_total": 2,
+      "t3_win_pct": 0.0,
+      "avg_code_lines": 12.5,
+      "tasks": [
+        {
+          "task_id": 7,
+          "tier": 2,
+          "name": "Transfer: Euro Invoices (invoice_total)",
+          "won": true,
+          "attempts": 1,
+          "code_lines": 9,
+          "used_skills": [],
+          "elapsed_s": 16.0
+        },
+        {
+          "task_id": 9,
+          "tier": 2,
+          "name": "Transfer: Scrub Audit Logs (log_msg)",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 10,
+          "used_skills": [],
+          "elapsed_s": 38.1
+        },
+        {
+          "task_id": 13,
+          "tier": 3,
+          "name": "Enterprise EU Billing Pipeline",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 17,
+          "used_skills": [],
+          "elapsed_s": 51.0
+        },
+        {
+          "task_id": 16,
+          "tier": 3,
+          "name": "Enterprise Support Escalation Bundle",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 14,
+          "used_skills": [],
+          "elapsed_s": 40.5
+        }
+      ]
+    },
+    "Qwen2.5-1.5B + SleepBrain v9": {
+      "wins": 2,
+      "total": 4,
+      "win_pct": 50.0,
+      "t3_wins": 1,
+      "t3_total": 2,
+      "t3_win_pct": 50.0,
+      "avg_code_lines": 6.2,
+      "tasks": [
+        {
+          "task_id": 7,
+          "tier": 2,
+          "name": "Transfer: Euro Invoices (invoice_total)",
+          "won": true,
+          "attempts": 1,
+          "code_lines": 4,
+          "used_skills": [
+            "parse_euro_currency",
+            "flatten_nested_dicts"
+          ],
+          "elapsed_s": 15.2
+        },
+        {
+          "task_id": 9,
+          "tier": 2,
+          "name": "Transfer: Scrub Audit Logs (log_msg)",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 6,
+          "used_skills": [],
+          "elapsed_s": 26.8
+        },
+        {
+          "task_id": 13,
+          "tier": 3,
+          "name": "Enterprise EU Billing Pipeline",
+          "won": true,
+          "attempts": 1,
+          "code_lines": 7,
+          "used_skills": [
+            "parse_euro_currency",
+            "redact_pii",
+            "flatten_nested_dicts",
+            "repair_iso_dates"
+          ],
+          "elapsed_s": 22.6
+        },
+        {
+          "task_id": 16,
+          "tier": 3,
+          "name": "Enterprise Support Escalation Bundle",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 8,
+          "used_skills": [],
+          "elapsed_s": 28.2
+        }
+      ]
+    }
+  }
+}

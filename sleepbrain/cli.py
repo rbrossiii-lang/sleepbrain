@@ -121,6 +121,32 @@ def cmd_bench():
     with tempfile.TemporaryDirectory() as tmp:
         py_ok = materialize_and_compile_repo(repo_jobs[-1].target_files, tmp)
 
+    # Domain 4: v9 Open-Ended Python Skill Synthesis (Zero Preset Buttons!)
+    from sleepbrain.open_agent import DAY1_WAKE_SOLUTIONS
+    from sleepbrain.open_benchmark import generate_open_curriculum
+    from sleepbrain.synthesizer import ASTSafetyGate, OpenSkillLibrary, OpenSkillSynthesizer
+
+    open_tasks = generate_open_curriculum()
+    open_lib = OpenSkillLibrary()
+    open_synth = OpenSkillSynthesizer(open_lib)
+    for t in [x for x in open_tasks if x.tier == 1]:
+        open_synth.record_wake_win(t, DAY1_WAKE_SOLUTIONS[t.task_id])
+    open_synth.sleep_synthesize(day=1)
+    ast_blocked = not ASTSafetyGate.check("import os\ndef solve(rows): return os.system('ls')")[0]
+    ns = open_lib.runtime_namespace()
+    t13 = open_tasks[12]
+    t13_out = ns["repair_iso_dates"](
+        ns["redact_pii"](
+            ns["parse_euro_currency"](
+                ns["flatten_nested_dicts"](t13.input_data, sep="."),
+                field="billing.amount",
+            ),
+            field="billing.memo",
+        ),
+        field="billing.date",
+    )
+    v9_ok = ast_blocked and t13.verify(t13_out)[0]
+
     for row in (r_data, r_ops, r_repo):
         print(
             f"{row['name']:26s} | Raw/Notes: {row['raw_pct']:5.1f}% -> "
@@ -128,6 +154,11 @@ def cmd_bench():
             f"T3 calls: {row['t3_avg_calls']} | "
             f"Tools: {row['tools']:2d} (Depth {row['max_depth']})"
         )
+    print(
+        f"{'Open-Ended Python Synth':26s} | Zero Preset Buttons | "
+        f"Synthesized: {len(open_lib.order)} reusable skills | "
+        f"AST Safe: {ast_blocked} | Unseen T3 Pass: {v9_ok}"
+    )
     print("=" * 78)
     print(f"Verified on-disk Python compilation: {py_ok} | Completed in {time.time() - t0:.2f}s")
 

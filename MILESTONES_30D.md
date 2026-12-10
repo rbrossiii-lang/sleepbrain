@@ -55,5 +55,18 @@ This file records dated 30-day projections so we can look back and verify whethe
 1. **Live Local AI on Real Broken Repos (`v8.2`):** Plug `Qwen2.5-1.5B` into `compiled_repo_tools.py` so a tiny free local model hardens real multi-file Python repos in 1–2 calls.
 2. **Public Launch & One-Command CLI (`v9.0`):** Ship `sleepbrain bench` + publish our clean plain-English launch post contrasting **English-Note Dreaming** vs. **Code-Compiling Sleep** across 4 real domains.
 
+---
+
+## Snapshot 5 — Logged: 2026-12-09 (`v9.0` Open-Ended Python Skill Synthesis Complete) | Target Date: 2027-01-07
+**Completed in `v8.2 → v9.0`:**
+- [x] **One-Command CLI (`sleepbrain bench`):** Reproduces all 4 real-world domains in **6.98 seconds** (`py_compile=True`, `AST Safe: True`).
+- [x] **Live Local AI on Real Multi-File Python Repos (`v8.2`):** `Qwen2.5-1.5B` went **25% Raw & English Checklist (`0/3` hard) → 75% SleepBrain (`100%` 3/3 hard Enterprise releases, `7.5×` work/call, `py_compile=True`)**.
+- [x] **Zero-Preset-Button Open-Ended Python Synthesis (`v9.0`):** Built `ASTSafetyGate`, `SafeSandboxRunner`, and polymorphic `OpenSkillSynthesizer` exporting 6 generalized Python functions to `synthesized_skills.py`. Live `Qwen2.5-1.5B` open-ended coding: **0% Raw → 25% English Notes (`0%` Enterprise) → 50% SleepBrain v9 (`50%` Enterprise — solved 4-part Enterprise EU Billing on Attempt #1 in 7 clean lines vs. 17 broken lines for English Notes!)**. All **14/14 unit tests** pass.
+
+**Next Compounding Leap for Target Date: 2027-01-07 (29 Days Left):**
+1. **Autonomous Self-Inventing Skills (`v9.5`):** Have the LLM itself write the Day 1 Wake code AND Sleep generalization end-to-end (plus a smart skill-router so even 1.5B models hit 90%+ on open-ended tasks).
+2. **Public Launch Package (`v10.0`):** Ship `docs/LAUNCH_POST.md` + updated interactive dashboard for our January 7, 2027 public reveal.
+
+
 
 

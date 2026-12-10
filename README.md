@@ -23,21 +23,22 @@ The **exact same** Sleep compiler & `DreamConsolidator` tested across 4 complete
 ---
 
 ## Live Local AI Proof (`Qwen2.5-1.5B-Instruct`, Zero API Keys)
-Tested **one live local open-source model** (`models/qwen2.5-1.5b-instruct-q4_k_m.gguf`) head-to-head across TWO real-world domains under a strict **5-call budget**:
+Tested **one live local open-source model** (`models/qwen2.5-1.5b-instruct-q4_k_m.gguf`) head-to-head across THREE real-world coding & workflow domains:
 
-| Live Benchmark (Same `Qwen2.5-1.5B`, Max 5 Calls) | Raw AI | + English Notes | **+ SleepBrain v8** | Hard Enterprise Jobs (T2–T3) | Work / Call |
-|---|---:|---:|---:|---:|---:|
-| **Business Data Pipelines** (`benchmarks/run_v7_live_qwen.py`) | `0/4` (`0%`) | `1/4` (`25%`) | **`3/4` (`75%`)** | **`3/3` (`100%`)** | **`4.8×`** |
-| **Real Multi-File Python Repos** (`benchmarks/run_v8_live_qwen_repos.py`) | `1/4` (`25%`) | `1/4` (`25%`) | **`3/4` (`75%`)** | **`3/3` (`100%`, `py_compile=True`)** | **`7.5×`** |
+| Live Benchmark (Same `Qwen2.5-1.5B`) | Raw AI | + English Notes | **+ SleepBrain v9** | Hard Enterprise Tasks | Key Edge |
+|---|---:|---:|---:|---:|---|
+| **Business Data Pipelines** (`run_v7_live_qwen.py`) | `0/4` (`0%`) | `1/4` (`25%`) | **`3/4` (`75%`)** | **`3/3` (`100%`)** | **`4.8×` work/call** |
+| **Real Multi-File Python Repos** (`run_v8_live_qwen_repos.py`) | `1/4` (`25%`) | `1/4` (`25%`) | **`3/4` (`75%`)** | **`3/3` (`100%`, `py_compile=True`)** | **`7.5×` work/call** |
+| **Open-Ended Python Synthesis (Zero Preset Buttons!)** (`run_v9_open_synthesis.py`) | `0/4` (`0%`) | `1/4` (`25%`) | **`2/4` (`50%`)** | **`1/2` (`50%` vs `0%`!)** | **2× fewer lines (`6.2` vs `12.5`)** |
 
-* Hardened a 6-step multi-file Python repo (`Ticket 11`) in **1 single LLM call** (`REPO_TOOL_07`) and solved **Enterprise CRM ETL** in **1 single LLM call** (`TOOL_08`).
+* **v9 Highlight:** On an unseen 4-part Enterprise EU Billing coding task, Raw AI & English Notes both failed after 2 tries (17 lines of broken code). **`Qwen2.5-1.5B + SleepBrain v9` solved it on Attempt #1 in 7 lines** by chaining 4 polymorphic Python functions it synthesized during Sleep (`synthesized_skills.py`).
 
 ---
 
-## Quick Start (Reproduce All Real-World Domains in 6 Seconds)
+## Quick Start (Reproduce All 4 Real-World Domains in 7 Seconds)
 ```bash
 pip install -e .
-sleepbrain bench                         # Runs 90 real jobs across 3 domains in ~6s
-python3 -m unittest discover -s tests -v # Runs full 11-test suite
-python3 benchmarks/run_v8_live_qwen_repos.py   # Live local Qwen2.5-1.5B on real repos
+sleepbrain bench                              # Runs all 4 domains in ~7s (AST Safe + py_compile)
+python3 -m unittest discover -s tests -v      # Runs full 14-test suite
+python3 benchmarks/run_v9_open_synthesis.py   # Live local Qwen2.5-1.5B open-ended coding
 ```
