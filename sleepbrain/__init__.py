@@ -58,10 +58,11 @@ from sleepbrain.synthesizer import (
     SynthesizedSkill,
     OpenSkillLibrary,
     OpenSkillSynthesizer,
+    SkillRouter,
 )
 from sleepbrain.open_agent import LocalCodeLLMAdapter, OpenCodeAgent
 
-__version__ = "0.9.0"
+__version__ = "0.9.5"
 
 __all__ = [
     "World",
@@ -109,6 +110,7 @@ __all__ = [
     "SynthesizedSkill",
     "OpenSkillLibrary",
     "OpenSkillSynthesizer",
+    "SkillRouter",
     "LocalCodeLLMAdapter",
     "OpenCodeAgent",
 ]

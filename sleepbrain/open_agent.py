@@ -13,7 +13,7 @@ import re
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from sleepbrain.open_benchmark import OpenTask
-from sleepbrain.synthesizer import OpenSkillLibrary, SafeSandboxRunner
+from sleepbrain.synthesizer import OpenSkillLibrary, SafeSandboxRunner, SkillRouter
 
 
 def extract_python_code(reply: str) -> str:
@@ -68,13 +68,15 @@ class OpenCodeAgent:
         library: Optional[OpenSkillLibrary] = None,
         english_notes: str = "",
         max_attempts: int = 2,
+        use_router: bool = True,
     ):
         self.llm_fn = llm_fn
         self.library = library
         self.english_notes = english_notes
         self.max_attempts = max_attempts
+        self.use_router = use_router
 
-    def _build_prompt(self, task: OpenTask, last_error: str = "") -> str:
+    def _build_prompt(self, task: OpenTask, last_error: str = "", routed_names: Optional[List[str]] = None) -> str:
         parts = [
             f"Task: {task.name}",
             f"Goal: {task.description}",
@@ -84,27 +86,40 @@ class OpenCodeAgent:
         if self.english_notes:
             parts.append(f"\nEnglish Notes:\n{self.english_notes}")
         if self.library and self.library.order:
+            if self.use_router:
+                skills = SkillRouter.route(self.library, task)
+            else:
+                skills = [self.library.skills[n] for n in self.library.order]
+            menu = "\n".join(f"- {s.signature}: {s.docstring}" for s in skills)
+            template_lines = "\n".join(f"    rows = {s.name}(rows, ...)" for s in skills)
             parts.append(
-                "\nPre-loaded verified Python helper functions (ALREADY DEFINED — DO NOT redefine them, JUST CALL THEM!):\n"
-                + self.library.compact_menu()
-                + "\nExample chaining helpers (keep solve() to 2-5 lines!):\n"
-                + "```python\ndef solve(rows):\n"
-                + "    rows = flatten_nested_dicts(rows, sep='.')\n"
-                + "    rows = parse_euro_currency(rows, field='my_col')\n"
-                + "    return rows\n```"
+                "\nPre-loaded verified Python helper functions for THIS task "
+                "(ALREADY DEFINED — DO NOT redefine them, JUST CALL THEM!):\n"
+                + menu
+                + "\nFill in the exact field/sep arguments using this exact short pattern:\n"
+                + f"```python\ndef solve(rows):\n{template_lines}\n    return rows\n```"
             )
         if last_error:
-            parts.append(f"\nYour previous attempt failed with:\n{last_error}\nFix it now.")
+            nudge = ""
+            if routed_names:
+                nudge = f"\nIMPORTANT: Call the pre-loaded helpers {routed_names} directly instead of writing regexes by hand!"
+            parts.append(f"\nYour previous attempt failed with:\n{last_error}{nudge}\nFix it now.")
         parts.append("\nWrite `def solve(rows):` returning the transformed list of dicts:")
         return "\n".join(parts)
 
     def solve_task(self, task: OpenTask) -> Dict[str, Any]:
         extra = self.library.runtime_namespace() if self.library else None
+        routed = SkillRouter.route(self.library, task) if (self.library and self.use_router) else []
+        routed_names = [s.name for s in routed]
         last_error = ""
         last_code = ""
 
         for attempt in range(1, self.max_attempts + 1):
-            prompt = self._build_prompt(task, last_error=last_error)
+            prompt = self._build_prompt(
+                task,
+                last_error=last_error,
+                routed_names=routed_names if (attempt > 1 and routed_names) else None,
+            )
             raw = self.llm_fn(prompt)
             code = extract_python_code(raw)
             last_code = code

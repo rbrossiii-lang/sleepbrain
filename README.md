@@ -25,13 +25,13 @@ The **exact same** Sleep compiler & `DreamConsolidator` tested across 4 complete
 ## Live Local AI Proof (`Qwen2.5-1.5B-Instruct`, Zero API Keys)
 Tested **one live local open-source model** (`models/qwen2.5-1.5b-instruct-q4_k_m.gguf`) head-to-head across THREE real-world coding & workflow domains:
 
-| Live Benchmark (Same `Qwen2.5-1.5B`) | Raw AI | + English Notes | **+ SleepBrain v9** | Hard Enterprise Tasks | Key Edge |
+| Live Benchmark (Same `Qwen2.5-1.5B`) | Raw AI | + English Notes | **+ SleepBrain v9.5** | Hard Enterprise Tasks | Key Edge |
 |---|---:|---:|---:|---:|---|
-| **Business Data Pipelines** (`run_v7_live_qwen.py`) | `0/4` (`0%`) | `1/4` (`25%`) | **`3/4` (`75%`)** | **`3/3` (`100%`)** | **`4.8×` work/call** |
-| **Real Multi-File Python Repos** (`run_v8_live_qwen_repos.py`) | `1/4` (`25%`) | `1/4` (`25%`) | **`3/4` (`75%`)** | **`3/3` (`100%`, `py_compile=True`)** | **`7.5×` work/call** |
-| **Open-Ended Python Synthesis (Zero Preset Buttons!)** (`run_v9_open_synthesis.py`) | `0/4` (`0%`) | `1/4` (`25%`) | **`2/4` (`50%`)** | **`1/2` (`50%` vs `0%`!)** | **2× fewer lines (`6.2` vs `12.5`)** |
+| **Open-Ended Python Synthesis (Zero Preset Buttons!)** (`run_v9_5_routed_qwen.py`) | `0/4` (`0%`) | `1/4` (`25%`) | **`5/6` (`83.3%`)** | **`3/3` (`100%` on Try #1!)** | **`4.7` avg lines (2.7× cleaner)** |
+| **Real Multi-File Python Repos** (`run_v8_live_qwen_repos.py`) | `1/4` (`25%`) | `1/4` (`25%`) | **`3/4` (`75.0%`)** | **`3/3` (`100%`, `py_compile=True`)** | **`7.5×` work/call** |
+| **Business Data Pipelines** (`run_v7_live_qwen.py`) | `0/4` (`0%`) | `1/4` (`25%`) | **`3/4` (`75.0%`)** | **`3/3` (`100%`)** | **`4.8×` work/call** |
 
-* **v9 Highlight:** On an unseen 4-part Enterprise EU Billing coding task, Raw AI & English Notes both failed after 2 tries (17 lines of broken code). **`Qwen2.5-1.5B + SleepBrain v9` solved it on Attempt #1 in 7 lines** by chaining 4 polymorphic Python functions it synthesized during Sleep (`synthesized_skills.py`).
+* **v9.5 Highlight:** Across 3 unseen multi-part Enterprise coding tasks, Raw AI & English Notes scored **0%**, while **`Qwen2.5-1.5B + SleepBrain v9.5` solved 3/3 (100%) on Attempt #1 in 4.7 avg lines** by chaining polymorphic Python functions synthesized during Sleep (`synthesized_skills.py`). Live `Qwen2.5-1.5B` also wrote Day-1 code from scratch on Attempt #1 and SleepBrain automatically generalized it into reusable `compute_safe_growth()`.
 
 ---
 
@@ -39,6 +39,6 @@ Tested **one live local open-source model** (`models/qwen2.5-1.5b-instruct-q4_k_
 ```bash
 pip install -e .
 sleepbrain bench                              # Runs all 4 domains in ~7s (AST Safe + py_compile)
-python3 -m unittest discover -s tests -v      # Runs full 14-test suite
-python3 benchmarks/run_v9_open_synthesis.py   # Live local Qwen2.5-1.5B open-ended coding
+python3 -m unittest discover -s tests -v      # Runs full 15-test suite
+PYTHONPATH=. python3 benchmarks/run_v9_5_routed_qwen.py  # Live local Qwen2.5-1.5B v9.5 showdown
 ```

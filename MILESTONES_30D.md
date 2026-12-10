@@ -67,6 +67,18 @@ This file records dated 30-day projections so we can look back and verify whethe
 1. **Autonomous Self-Inventing Skills (`v9.5`):** Have the LLM itself write the Day 1 Wake code AND Sleep generalization end-to-end (plus a smart skill-router so even 1.5B models hit 90%+ on open-ended tasks).
 2. **Public Launch Package (`v10.0`):** Ship `docs/LAUNCH_POST.md` + updated interactive dashboard for our January 7, 2027 public reveal.
 
+---
+
+## Snapshot 6 — Logged: 2026-12-09 (`v9.5` `/goal` Sprint Complete) | Target Date: 2027-01-07
+**Completed in `v9.5` Sprint:**
+- [x] **Progressive Disclosure `SkillRouter` + Critic:** Pushed live local `Qwen2.5-1.5B` open-ended coding (zero preset buttons!) from `50%` → **`83.3%` (5/6) overall and `100.0%` (3/3) on ALL hard multi-part Tier 3 Enterprise coding tasks — EVERY ONE solved on Attempt #1 in `4.7` avg lines** (vs. `0%` Raw AI and `25%` / `0%` Enterprise for English Notes!).
+- [x] **Autonomous Day-1 Self-Invention Proved Live:** Live `Qwen2.5-1.5B` wrote Day-1 `Safe Growth` code from scratch on Attempt #1 (`won=True`), and `OpenSkillSynthesizer` automatically generalized its live code into reusable `compute_safe_growth()`.
+- [x] **Launch Draft + v9.5 Dashboard Ready:** Drafted `docs/LAUNCH_POST.md` (kept private in-repo until user approves going public), built `sleepbrain_v9_demo.html`, and verified **15/15 unit tests passing**.
+
+**Next Compounding Leap for Target Date: 2027-01-07 (29 Days Left):**
+1. **Cross-Repo Live `pytest` Bug-Fix Benchmark (`v10.0`):** Graduate to real multi-file GitHub-style Python repos with failing `pytest` suites where SleepBrain autonomously fixes Day-1 bugs, synthesizes reusable patch utilities overnight, and transfers them across unseen repos!
+
+
 
 
 

@@ -92,6 +92,26 @@ class TestSleepBrainV9Synthesis(unittest.TestCase):
         self.assertEqual(res["attempts"], 1)
         self.assertEqual(len(res["used_skills"]), 4)
 
+    def test_skill_router_progressive_disclosure(self):
+        from sleepbrain.synthesizer import SkillRouter
+        tasks = generate_open_curriculum()
+        lib = OpenSkillLibrary()
+        synth = OpenSkillSynthesizer(lib)
+        for t in [x for x in tasks if x.tier == 1]:
+            synth.record_wake_win(t, DAY1_WAKE_SOLUTIONS[t.task_id])
+        synth.sleep_synthesize(day=1)
+
+        # Task 7 (Euro Invoices) should route ONLY parse_euro_currency!
+        routed_7 = [s.name for s in SkillRouter.route(lib, tasks[6])]
+        self.assertEqual(routed_7, ["parse_euro_currency"])
+
+        # Task 13 (Enterprise EU Billing) should route flatten FIRST, then euro, pii, dates!
+        routed_13 = [s.name for s in SkillRouter.route(lib, tasks[12])]
+        self.assertEqual(
+            routed_13,
+            ["flatten_nested_dicts", "parse_euro_currency", "redact_pii", "repair_iso_dates"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

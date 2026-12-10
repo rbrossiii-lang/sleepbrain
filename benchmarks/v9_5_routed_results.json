@@ -1,0 +1,100 @@
+{
+  "autonomous_day1_probe": {
+    "task_id": 4,
+    "won": true,
+    "attempts": 1,
+    "synthesized_from_live_llm": [
+      "compute_safe_growth"
+    ]
+  },
+  "v9_5_routed": {
+    "wins": 5,
+    "total": 6,
+    "win_pct": 83.3,
+    "t2_wins": 2,
+    "t2_total": 3,
+    "t3_wins": 3,
+    "t3_total": 3,
+    "avg_code_lines": 4.7,
+    "tasks": [
+      {
+        "task_id": 7,
+        "tier": 2,
+        "name": "Transfer: Euro Invoices (invoice_total)",
+        "won": true,
+        "attempts": 2,
+        "code_lines": 3,
+        "used_skills": [
+          "parse_euro_currency"
+        ],
+        "elapsed_s": 14.7
+      },
+      {
+        "task_id": 8,
+        "tier": 2,
+        "name": "Transfer: Support Callback Numbers (callback)",
+        "won": false,
+        "attempts": 2,
+        "code_lines": 4,
+        "used_skills": [],
+        "elapsed_s": 15.0
+      },
+      {
+        "task_id": 9,
+        "tier": 2,
+        "name": "Transfer: Scrub Audit Logs (log_msg)",
+        "won": true,
+        "attempts": 1,
+        "code_lines": 4,
+        "used_skills": [
+          "redact_pii"
+        ],
+        "elapsed_s": 10.3
+      },
+      {
+        "task_id": 13,
+        "tier": 3,
+        "name": "Enterprise EU Billing Pipeline",
+        "won": true,
+        "attempts": 1,
+        "code_lines": 6,
+        "used_skills": [
+          "parse_euro_currency",
+          "redact_pii",
+          "flatten_nested_dicts",
+          "repair_iso_dates"
+        ],
+        "elapsed_s": 26.0
+      },
+      {
+        "task_id": 14,
+        "tier": 3,
+        "name": "Enterprise CRM Privacy & Phone Scrub",
+        "won": true,
+        "attempts": 1,
+        "code_lines": 6,
+        "used_skills": [
+          "normalize_us_phone",
+          "redact_pii",
+          "flatten_nested_dicts",
+          "repair_iso_dates"
+        ],
+        "elapsed_s": 18.1
+      },
+      {
+        "task_id": 16,
+        "tier": 3,
+        "name": "Enterprise Support Escalation Bundle",
+        "won": true,
+        "attempts": 1,
+        "code_lines": 5,
+        "used_skills": [
+          "normalize_us_phone",
+          "redact_pii",
+          "repair_iso_dates"
+        ],
+        "elapsed_s": 15.8
+      }
+    ]
+  }
+}

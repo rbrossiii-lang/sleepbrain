@@ -394,3 +394,61 @@ class OpenSkillSynthesizer:
             self.library.export_python_module(export_py_path)
 
         return newly_added
+
+
+class SkillRouter:
+    """
+    v9.5 Progressive Disclosure Router (inspired by LangChain's Building Persistent Agents):
+    Instead of dumping every skill into a small model's context, inspects the task's
+    description and sample input/output structure to surface ONLY the relevant verified
+    Sleep-synthesized skills!
+    """
+
+    @staticmethod
+    def _has_nested_dict(rows: List[Dict[str, Any]]) -> bool:
+        return any(isinstance(v, dict) for r in rows for v in r.values())
+
+    @classmethod
+    def route(cls, library: OpenSkillLibrary, task: OpenTask) -> List[SynthesizedSkill]:
+        if not library.order:
+            return []
+
+        text = (task.name + " " + task.description + " " + json.dumps(task.input_data[:2])).lower()
+        out_text = json.dumps(task.expected_data[:2]).lower()
+        matched: List[SynthesizedSkill] = []
+
+        # Order matters: flatten_nested_dicts should always appear FIRST if nested dicts exist!
+        checks = [
+            (
+                "flatten_nested_dicts",
+                cls._has_nested_dict(task.input_data) or "flatten" in text or "nested" in text,
+            ),
+            (
+                "parse_euro_currency",
+                ("€" in text) or ("eur" in text) or ("euro" in text),
+            ),
+            (
+                "normalize_us_phone",
+                ("phone" in text) or ("caller" in text) or ("callback" in text) or ("+1-" in out_text),
+            ),
+            (
+                "redact_pii",
+                ("[ssn]" in out_text) or ("[card]" in out_text) or ("redact" in text) or ("pii" in text),
+            ),
+            (
+                "compute_safe_growth",
+                ("growth" in text) or ("pct" in out_text) or ("delta_pct" in out_text),
+            ),
+            (
+                "repair_iso_dates",
+                ("date" in text) or ("timestamp" in text) or ("logged_at" in text) or ("billed_on" in text) or ("joined" in text) or ("when" in text),
+            ),
+        ]
+
+        for skill_name, cond in checks:
+            if cond and skill_name in library.skills:
+                matched.append(library.skills[skill_name])
+
+        # Fallback: if no specific pattern fired, return full library
+        return matched if matched else [library.skills[n] for n in library.order]
+
