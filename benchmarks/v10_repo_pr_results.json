@@ -1,0 +1,336 @@
+{
+  "synthesized_skills": [
+    {
+      "name": "guard_zero_divisions",
+      "depth": 1,
+      "verified_repos": 5,
+      "rename_verified": true
+    },
+    {
+      "name": "fix_mutable_defaults",
+      "depth": 1,
+      "verified_repos": 5,
+      "rename_verified": true
+    },
+    {
+      "name": "scrub_hardcoded_secrets",
+      "depth": 1,
+      "verified_repos": 5,
+      "rename_verified": true
+    },
+    {
+      "name": "fix_bare_excepts",
+      "depth": 1,
+      "verified_repos": 5,
+      "rename_verified": true
+    },
+    {
+      "name": "enforce_deepcopy_configs",
+      "depth": 1,
+      "verified_repos": 5,
+      "rename_verified": true
+    },
+    {
+      "name": "harden_python_repo",
+      "depth": 2,
+      "verified_repos": 10,
+      "rename_verified": true
+    }
+  ],
+  "autonomous_day1_probe": {
+    "task_id": 4,
+    "repo_name": "mini_worker",
+    "won": false,
+    "attempts": 3,
+    "synthesized_from_live_llm": []
+  },
+  "results": {
+    "Raw Qwen2.5-1.5B": {
+      "wins": 0,
+      "total": 6,
+      "win_pct": 0.0,
+      "t2_wins": 0,
+      "t2_total": 3,
+      "t3_wins": 0,
+      "t3_total": 3,
+      "avg_code_lines": 7.3,
+      "tasks": [
+        {
+          "task_id": 6,
+          "tier": 2,
+          "repo_name": "shop_analytics",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 9,
+          "used_skills": [],
+          "initial_failed": 2,
+          "tests_passed": 0,
+          "tests_failed": 1,
+          "elapsed_s": 49.2
+        },
+        {
+          "task_id": 7,
+          "tier": 2,
+          "repo_name": "edge_gateway",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 6,
+          "used_skills": [],
+          "initial_failed": 3,
+          "tests_passed": 0,
+          "tests_failed": 3,
+          "elapsed_s": 52.2
+        },
+        {
+          "task_id": 8,
+          "tier": 2,
+          "repo_name": "telemetry_hub",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 6,
+          "used_skills": [],
+          "initial_failed": 3,
+          "tests_passed": 0,
+          "tests_failed": 3,
+          "elapsed_s": 43.5
+        },
+        {
+          "task_id": 11,
+          "tier": 3,
+          "repo_name": "ent_payments",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 7,
+          "used_skills": [],
+          "initial_failed": 4,
+          "tests_passed": 0,
+          "tests_failed": 1,
+          "elapsed_s": 62.0
+        },
+        {
+          "task_id": 13,
+          "tier": 3,
+          "repo_name": "ent_compliance",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 8,
+          "used_skills": [],
+          "initial_failed": 5,
+          "tests_passed": 0,
+          "tests_failed": 5,
+          "elapsed_s": 72.5
+        },
+        {
+          "task_id": 14,
+          "tier": 3,
+          "repo_name": "ent_feature_store",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 8,
+          "used_skills": [],
+          "initial_failed": 5,
+          "tests_passed": 0,
+          "tests_failed": 1,
+          "elapsed_s": 74.6
+        }
+      ]
+    },
+    "Qwen2.5-1.5B + English Notes": {
+      "wins": 0,
+      "total": 6,
+      "win_pct": 0.0,
+      "t2_wins": 0,
+      "t2_total": 3,
+      "t3_wins": 0,
+      "t3_total": 3,
+      "avg_code_lines": 6.8,
+      "tasks": [
+        {
+          "task_id": 6,
+          "tier": 2,
+          "repo_name": "shop_analytics",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 6,
+          "used_skills": [],
+          "initial_failed": 2,
+          "tests_passed": 0,
+          "tests_failed": 1,
+          "elapsed_s": 60.4
+        },
+        {
+          "task_id": 7,
+          "tier": 2,
+          "repo_name": "edge_gateway",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 6,
+          "used_skills": [],
+          "initial_failed": 3,
+          "tests_passed": 0,
+          "tests_failed": 1,
+          "elapsed_s": 61.7
+        },
+        {
+          "task_id": 8,
+          "tier": 2,
+          "repo_name": "telemetry_hub",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 6,
+          "used_skills": [],
+          "initial_failed": 3,
+          "tests_passed": 0,
+          "tests_failed": 1,
+          "elapsed_s": 62.1
+        },
+        {
+          "task_id": 11,
+          "tier": 3,
+          "repo_name": "ent_payments",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 7,
+          "used_skills": [],
+          "initial_failed": 4,
+          "tests_passed": 0,
+          "tests_failed": 1,
+          "elapsed_s": 79.7
+        },
+        {
+          "task_id": 13,
+          "tier": 3,
+          "repo_name": "ent_compliance",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 8,
+          "used_skills": [],
+          "initial_failed": 5,
+          "tests_passed": 0,
+          "tests_failed": 1,
+          "elapsed_s": 79.7
+        },
+        {
+          "task_id": 14,
+          "tier": 3,
+          "repo_name": "ent_feature_store",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 8,
+          "used_skills": [],
+          "initial_failed": 5,
+          "tests_passed": 0,
+          "tests_failed": 1,
+          "elapsed_s": 80.5
+        }
+      ]
+    },
+    "Qwen2.5-1.5B + SleepBrain v10": {
+      "wins": 5,
+      "total": 6,
+      "win_pct": 83.3,
+      "t2_wins": 3,
+      "t2_total": 3,
+      "t3_wins": 2,
+      "t3_total": 3,
+      "avg_code_lines": 3.8,
+      "tasks": [
+        {
+          "task_id": 6,
+          "tier": 2,
+          "repo_name": "shop_analytics",
+          "won": true,
+          "attempts": 1,
+          "code_lines": 3,
+          "used_skills": [
+            "harden_python_repo"
+          ],
+          "initial_failed": 2,
+          "tests_passed": 2,
+          "tests_failed": 0,
+          "elapsed_s": 19.9
+        },
+        {
+          "task_id": 7,
+          "tier": 2,
+          "repo_name": "edge_gateway",
+          "won": true,
+          "attempts": 1,
+          "code_lines": 3,
+          "used_skills": [
+            "harden_python_repo"
+          ],
+          "initial_failed": 3,
+          "tests_passed": 3,
+          "tests_failed": 0,
+          "elapsed_s": 19.0
+        },
+        {
+          "task_id": 8,
+          "tier": 2,
+          "repo_name": "telemetry_hub",
+          "won": true,
+          "attempts": 1,
+          "code_lines": 3,
+          "used_skills": [
+            "harden_python_repo"
+          ],
+          "initial_failed": 3,
+          "tests_passed": 3,
+          "tests_failed": 0,
+          "elapsed_s": 18.6
+        },
+        {
+          "task_id": 11,
+          "tier": 3,
+          "repo_name": "ent_payments",
+          "won": true,
+          "attempts": 1,
+          "code_lines": 3,
+          "used_skills": [
+            "harden_python_repo"
+          ],
+          "initial_failed": 4,
+          "tests_passed": 4,
+          "tests_failed": 0,
+          "elapsed_s": 19.4
+        },
+        {
+          "task_id": 13,
+          "tier": 3,
+          "repo_name": "ent_compliance",
+          "won": true,
+          "attempts": 1,
+          "code_lines": 3,
+          "used_skills": [
+            "harden_python_repo"
+          ],
+          "initial_failed": 5,
+          "tests_passed": 5,
+          "tests_failed": 0,
+          "elapsed_s": 20.7
+        },
+        {
+          "task_id": 14,
+          "tier": 3,
+          "repo_name": "ent_feature_store",
+          "won": false,
+          "attempts": 2,
+          "code_lines": 8,
+          "used_skills": [
+            "guard_zero_divisions",
+            "fix_mutable_defaults",
+            "scrub_hardcoded_secrets",
+            "fix_bare_excepts",
+            "enforce_deepcopy_configs",
+            "harden_python_repo"
+          ],
+          "initial_failed": 5,
+          "tests_passed": 0,
+          "tests_failed": 1,
+          "elapsed_s": 61.0
+        }
+      ]
+    }
+  }
+}

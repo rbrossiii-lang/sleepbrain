@@ -61,8 +61,23 @@ from sleepbrain.synthesizer import (
     SkillRouter,
 )
 from sleepbrain.open_agent import LocalCodeLLMAdapter, OpenCodeAgent
+from sleepbrain.repo_pr_benchmark import (
+    RepoPRTask,
+    generate_repo_pr_curriculum,
+    run_repo_pytest,
+)
+from sleepbrain.repo_synthesizer import (
+    ASTDiffDistiller,
+    OpenRepoSkillLibrary,
+    RepoASTSafetyGate,
+    RepoSandboxRunner,
+    RepoSkillRouter,
+    RepoSkillSynthesizer,
+    SynthesizedRepoSkill,
+)
+from sleepbrain.repo_pr_agent import LocalRepoPRLLMAdapter, RepoPRAgent
 
-__version__ = "0.9.5"
+__version__ = "0.10.0"
 
 __all__ = [
     "World",
@@ -113,5 +128,17 @@ __all__ = [
     "SkillRouter",
     "LocalCodeLLMAdapter",
     "OpenCodeAgent",
+    "RepoPRTask",
+    "generate_repo_pr_curriculum",
+    "run_repo_pytest",
+    "ASTDiffDistiller",
+    "OpenRepoSkillLibrary",
+    "RepoASTSafetyGate",
+    "RepoSandboxRunner",
+    "RepoSkillRouter",
+    "RepoSkillSynthesizer",
+    "SynthesizedRepoSkill",
+    "LocalRepoPRLLMAdapter",
+    "RepoPRAgent",
 ]
 
