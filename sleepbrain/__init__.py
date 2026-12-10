@@ -68,6 +68,21 @@ from sleepbrain.git_sandbox import GitRepoWorkspace, PytestReport
 from sleepbrain.healer import DriftEvent, DriftGuard, MorningDiff, SelfHealingSleep
 from sleepbrain.sdk import SleepBrainEngine
 from sleepbrain.mcp_server import SleepBrainMCPServer
+from sleepbrain.repo_pr_benchmark import (
+    RepoPRTask,
+    generate_repo_pr_curriculum,
+    run_repo_pytest,
+)
+from sleepbrain.repo_synthesizer import (
+    ASTDiffDistiller,
+    OpenRepoSkillLibrary,
+    RepoASTSafetyGate,
+    RepoSandboxRunner,
+    RepoSkillRouter,
+    RepoSkillSynthesizer,
+    SynthesizedRepoSkill,
+)
+from sleepbrain.repo_pr_agent import LocalRepoPRLLMAdapter, RepoPRAgent
 
 __version__ = "1.0.0rc1"
 
@@ -137,5 +152,17 @@ __all__ = [
     "SelfHealingSleep",
     "SleepBrainEngine",
     "SleepBrainMCPServer",
+    "RepoPRTask",
+    "generate_repo_pr_curriculum",
+    "run_repo_pytest",
+    "ASTDiffDistiller",
+    "OpenRepoSkillLibrary",
+    "RepoASTSafetyGate",
+    "RepoSandboxRunner",
+    "RepoSkillRouter",
+    "RepoSkillSynthesizer",
+    "SynthesizedRepoSkill",
+    "LocalRepoPRLLMAdapter",
+    "RepoPRAgent",
 ]
 

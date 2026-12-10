@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sleepbrain"
-version = "0.9.5"
+version = "0.10.0"
 description = "Persistent self-compiling AI agent engine: Verify-First + Executable Code-Compiling Sleep"
 readme = "README.md"
 requires-python = ">=3.9"

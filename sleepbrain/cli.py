@@ -147,6 +147,38 @@ def cmd_bench():
     )
     v9_ok = ast_blocked and t13.verify(t13_out)[0]
 
+    # Domain 5: v10 Cross-Repo Real pytest PRs & Tag-Free AST Synthesis
+    from sleepbrain.repo_pr_benchmark import DAY1_WAKE_PATCHES, generate_repo_pr_curriculum
+    from sleepbrain.repo_synthesizer import (
+        OpenRepoSkillLibrary,
+        RepoASTSafetyGate,
+        RepoSandboxRunner,
+        RepoSkillRouter,
+        RepoSkillSynthesizer,
+    )
+
+    pr_tasks = generate_repo_pr_curriculum()
+    pr_lib = OpenRepoSkillLibrary()
+    pr_synth = RepoSkillSynthesizer(pr_lib)
+    for t in [x for x in pr_tasks if x.tier == 1]:
+        ok_w, after_w, _ = RepoSandboxRunner.run_fix_code(DAY1_WAKE_PATCHES[t.task_id], t)
+        if ok_w:
+            pr_synth.record_wake_win(t, DAY1_WAKE_PATCHES[t.task_id], after_w)
+    pr_synth.sleep_synthesize(day=1, verify_rename_transfer=True)
+    pr_ns = pr_lib.runtime_namespace()
+    for t in [x for x in pr_tasks if x.tier == 2]:
+        routed = RepoSkillRouter.route(pr_lib, t)
+        cur = dict(t.files)
+        for sk in routed:
+            cur = pr_ns[sk.name](cur)
+        if t.run_pytest(cur)["passed"]:
+            pr_synth.record_multi_skill_win(t, [sk.name for sk in routed])
+    pr_synth.compile_composite_skill(day=2)
+    repo_ast_blocked = not RepoASTSafetyGate.check("import subprocess\ndef fix_repo(files): return files")[0]
+    t13_pr = pr_tasks[12]  # ent_compliance (5 bugs across 5 modules)
+    t13_pr_out = pr_lib.runtime_namespace()["harden_python_repo"](t13_pr.files)
+    v10_ok = repo_ast_blocked and t13_pr.run_pytest(t13_pr_out)["passed"]
+
     for row in (r_data, r_ops, r_repo):
         print(
             f"{row['name']:26s} | Raw/Notes: {row['raw_pct']:5.1f}% -> "
@@ -158,6 +190,12 @@ def cmd_bench():
         f"{'Open-Ended Python Synth':26s} | Zero Preset Buttons | "
         f"Synthesized: {len(open_lib.order)} reusable skills | "
         f"AST Safe: {ast_blocked} | Unseen T3 Pass: {v9_ok}"
+    )
+    print(
+        f"{'Cross-Repo pytest PRs':26s} | Tag-Free AST Synth | "
+        f"Skills: {len(pr_lib.order)} (Depth {pr_lib.max_depth()}) | "
+        f"Rename Safe: {all(s.rename_verified for s in pr_lib.skills.values())} | "
+        f"Unseen 5-Mod pytest: {v10_ok}"
     )
     print("=" * 78)
     print(f"Verified on-disk Python compilation: {py_ok} | Completed in {time.time() - t0:.2f}s")

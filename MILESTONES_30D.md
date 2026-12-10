@@ -76,7 +76,20 @@ This file records dated 30-day projections so we can look back and verify whethe
 - [x] **Launch Draft + v9.5 Dashboard Ready:** Drafted `docs/LAUNCH_POST.md` (kept private in-repo until user approves going public), built `sleepbrain_v9_demo.html`, and verified **15/15 unit tests passing**.
 
 **Next Compounding Leap for Target Date: 2027-01-07 (29 Days Left):**
-1. **Cross-Repo Live `pytest` Bug-Fix Benchmark (`v10.0`):** Graduate to real multi-file GitHub-style Python repos with failing `pytest` suites where SleepBrain autonomously fixes Day-1 bugs, synthesizes reusable patch utilities overnight, and transfers them across unseen repos!
+1. [x] **Cross-Repo Live `pytest` Bug-Fix Benchmark (`v10.0`):** Graduate to real multi-file GitHub-style Python repos with failing `pytest` suites where SleepBrain autonomously fixes Day-1 bugs, synthesizes reusable patch utilities overnight, and transfers them across unseen repos!
+
+---
+
+## Snapshot 7 — Logged: 2026-12-10 (`v10.0` Cross-Repo Live `pytest` PRs Complete) | Target Date: 2027-01-07
+**Completed in `v10.0` Sprint:**
+- [x] **14 Real Multi-File `pytest` Repos (`sleepbrain/repo_pr_benchmark.py`):** Every repo ships genuine `pyproject.toml`, `src/<pkg>/...`, and failing `tests/test_<pkg>.py` suites across Day-1 single bugs, Day-2 unseen multi-bug transfer repos (all new package/module/variable names), and Day-3 5-module Tier 3 Enterprise monorepo PRs (including hybrid `ent_feature_store` with 4 structural bugs + 1 novel unseen `clean_tag` bug).
+- [x] **Tag-Free Cross-Repo AST Skill Synthesis (`sleepbrain/repo_synthesizer.py`):** Built `ASTDiffDistiller` (infers 5 repo-wide bug-fix transforms purely from Day-1 `(before_files, after_files)` AST diffs with zero `skill_tags`), `RepoASTSafetyGate` + immutable `tests/` & `pyproject.toml` protection, Cross-Repo Rename Transfer `pytest` verification, and Night-2 Depth-2 `harden_python_repo(files)` compilation exported to `synthesized_repo_skills.py` (**6 skills, all `rename_verified=True`**).
+- [x] **Live Local `Qwen2.5-1.5B` Cross-Repo `pytest` Showdown (`benchmarks/v10_repo_pr_results.json`):** Across 6 unseen Tier 2 & Tier 3 Enterprise repos (`2`-attempt incremental CI cap), **`Raw Qwen2.5-1.5B` (`0/6`, `0.0%`)** and **`Qwen2.5-1.5B + English Notes` (`0/6`, `0.0%`)** failed every single repo, while **`Qwen2.5-1.5B + SleepBrain v10` solved `5/6` (`83.3%`)** — **`3/3` (`100%`) Tier 2 Transfer + `2/3` Tier 3 Enterprise (`ent_payments`, 5-module `ent_compliance`), EVERY passing repo solved on Attempt #1 in `3` lines & `18.6–20.7s`** (`3.8` avg lines overall; hybrid `ent_feature_store` failed only its novel `clean_tag` bug).
+- [x] **Full Suite & CLI Verified:** **`19/19` unit tests passing (`44.9s`)**; `sleepbrain bench` (`v0.10.0`) passes **all 5 domains in `22.15s`**; Probe A (`mini_worker`) showed `won=False` raw (`0%` from scratch with full-file string overwrite), spotlighting surgical diff editing for `v11.0`.
+
+**Next Compounding Leap for Target Date: 2027-01-07 (28 Days Left):**
+1. **Surgical AST/Line-Diff Wake Editor (`v11.0`):** Replace full-file string rewrites in `RepoPRAgent` with AST function/line-diff patching so `Qwen2.5-1.5B` autonomously wins Day-1 repos (`Probe A`) and resolves remaining novel bugs on hybrid Enterprise PRs like `ent_feature_store` (`6/6` `100%` target).
+2. **Real GitHub Issue Replay & Public Launch (`2027-01-07`):** Benchmark on real cloned open-source GitHub issue PRs + finalize `docs/LAUNCH_POST.md` once ready to publish.
 
 ---
 

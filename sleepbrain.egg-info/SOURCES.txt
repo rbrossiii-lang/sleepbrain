@@ -8,10 +8,16 @@ sleepbrain/data_workflow.py
 sleepbrain/dreamer.py
 sleepbrain/llm_adapter.py
 sleepbrain/memory.py
+sleepbrain/open_agent.py
+sleepbrain/open_benchmark.py
 sleepbrain/ops_workflow.py
 sleepbrain/persistent_agent.py
 sleepbrain/procedural_world.py
+sleepbrain/repo_pr_agent.py
+sleepbrain/repo_pr_benchmark.py
+sleepbrain/repo_synthesizer.py
 sleepbrain/repo_workflow.py
+sleepbrain/synthesizer.py
 sleepbrain/verifier.py
 sleepbrain/world.py
 sleepbrain.egg-info/PKG-INFO
@@ -22,6 +28,8 @@ sleepbrain.egg-info/requires.txt
 sleepbrain.egg-info/top_level.txt
 tests/test_compiler_v5.py
 tests/test_sleepbrain.py
+tests/test_v10_repo_pr.py
 tests/test_v6_workflows.py
 tests/test_v7_persistent.py
 tests/test_v8_repo_and_schema_gate.py
+tests/test_v9_synthesis.py
