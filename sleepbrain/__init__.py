@@ -61,8 +61,15 @@ from sleepbrain.synthesizer import (
     SkillRouter,
 )
 from sleepbrain.open_agent import LocalCodeLLMAdapter, OpenCodeAgent
+from sleepbrain.sandbox import HardenedASTGate, SandboxResult, SubprocessSandbox
+from sleepbrain.skill_store import EvidenceCase, SkillRecord, SkillRetriever, SkillStore
+from sleepbrain.llm_synthesizer import ASTLiteralExtractor, LLMSkillSynthesizer
+from sleepbrain.git_sandbox import GitRepoWorkspace, PytestReport
+from sleepbrain.healer import DriftEvent, DriftGuard, MorningDiff, SelfHealingSleep
+from sleepbrain.sdk import SleepBrainEngine
+from sleepbrain.mcp_server import SleepBrainMCPServer
 
-__version__ = "0.9.5"
+__version__ = "1.0.0rc1"
 
 __all__ = [
     "World",
@@ -113,5 +120,22 @@ __all__ = [
     "SkillRouter",
     "LocalCodeLLMAdapter",
     "OpenCodeAgent",
+    "HardenedASTGate",
+    "SandboxResult",
+    "SubprocessSandbox",
+    "EvidenceCase",
+    "SkillRecord",
+    "SkillRetriever",
+    "SkillStore",
+    "ASTLiteralExtractor",
+    "LLMSkillSynthesizer",
+    "GitRepoWorkspace",
+    "PytestReport",
+    "DriftEvent",
+    "DriftGuard",
+    "MorningDiff",
+    "SelfHealingSleep",
+    "SleepBrainEngine",
+    "SleepBrainMCPServer",
 ]
 

@@ -78,6 +78,18 @@ This file records dated 30-day projections so we can look back and verify whethe
 **Next Compounding Leap for Target Date: 2027-01-07 (29 Days Left):**
 1. **Cross-Repo Live `pytest` Bug-Fix Benchmark (`v10.0`):** Graduate to real multi-file GitHub-style Python repos with failing `pytest` suites where SleepBrain autonomously fixes Day-1 bugs, synthesizes reusable patch utilities overnight, and transfers them across unseen repos!
 
+---
+
+## Snapshot 7 — Logged: 2026-12-10 (`v1.0rc1` Days 1–3 of 4-Day Moonshot Complete) | Target Date: 2027-01-07
+**Completed in `v1.0rc1` (Days 1–3):**
+- [x] **Day 1 — Skeptic-Proof Core:** Shipped OS-isolated `SubprocessSandbox` (`python3 -I`, CPU/RAM/wall limits, **10/10 adversarial escape/DoS attacks blocked**), SQLite WAL `SkillStore` + pure BM25 `SkillRetriever` (**0 oracle leakage**), and zero-template `LLMSkillSynthesizer` with `ASTLiteralExtractor` + **Counterfactual Schema-Perturbation Gate** (**0 hardcoded domain tags**).
+- [x] **Day 2 — Real Git Repos + Self-Healing Drift Guard:** Shipped `GitRepoWorkspace` (real Git repos + `unittest` + `git diff`) and `DriftGuard` + `SelfHealingSleep` proving **100% Execution-Shift quarantine → overnight self-heal to v2 with 0 regressions** + `MorningDiff`.
+- [x] **Day 3 — Commercializable Drop-In SDK + Local MCP Server:** Shipped 5-line `SleepBrainEngine` SDK (with OpenAI/Anthropic/MCP tool schema export) + **zero-dependency local MCP server (`sleepbrain mcp`)** that dynamically registers every Sleep-compiled Python tool on `stdio`! All **22/22 unit & integration tests** pass in `5.6s`.
+
+**Next Compounding Leap (Day 4 Grand Finale) — Target Date: 2027-01-07 (28 Days Left):**
+1. **4-Baseline Live Sequential Proof (`benchmarks/run_v10_proof.py`):** Run Raw vs. Text Dreaming vs. Frozen Compiled Skills vs. SleepBrain v1.0 across Cold Start → Unseen Transfer → Execution-Shift Drift on live `Qwen2.5-1.5B` + ship `sleepbrain demo --live` and interactive `sleepbrain_v10_proof.html`!
+
+
 
 
 

@@ -163,13 +163,38 @@ def cmd_bench():
     print(f"Verified on-disk Python compilation: {py_ok} | Completed in {time.time() - t0:.2f}s")
 
 
+def cmd_mcp(workspace: str):
+    from sleepbrain.mcp_server import SleepBrainMCPServer
+    SleepBrainMCPServer(workspace_dir=workspace).serve_stdio()
+
+
+def cmd_skills(workspace: str):
+    from sleepbrain.sdk import SleepBrainEngine
+    sb = SleepBrainEngine(workspace_dir=workspace)
+    skills = sb.store.list_skills(status=None)
+    if not skills:
+        print(f"No compiled skills in {workspace} yet.")
+    else:
+        for s in skills:
+            print(f"- [{s.status:11s}] {s.name} v{s.version} | uses={s.uses} wins={s.wins} | {s.signature}")
+    sb.close()
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="sleepbrain", description="SleepBrain Persistent Self-Compiling Agent CLI")
+    parser = argparse.ArgumentParser(prog="sleepbrain", description="SleepBrain v1.0 — Local Self-Healing Auto-Automation Compiler")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("bench", help="Run the cross-domain Code-Compiling Sleep benchmark suite")
+    p_mcp = sub.add_parser("mcp", help="Start the zero-dependency local MCP server on stdio")
+    p_mcp.add_argument("--workspace", default=".sleepbrain", help="Workspace directory for SQLite skill store")
+    p_sk = sub.add_parser("skills", help="List all Sleep-compiled skills in the local store")
+    p_sk.add_argument("--workspace", default=".sleepbrain", help="Workspace directory for SQLite skill store")
     args = parser.parse_args(argv)
     if args.command == "bench":
         cmd_bench()
+    elif args.command == "mcp":
+        cmd_mcp(args.workspace)
+    elif args.command == "skills":
+        cmd_skills(args.workspace)
     else:
         parser.print_help()
         return 1
