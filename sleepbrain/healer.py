@@ -163,7 +163,7 @@ class SelfHealingSleep:
             if old_skill is None:
                 continue
 
-            # Re-synthesize & verify on the new drifted input/output!
+            # Re-synthesize candidate v2 WITHOUT persisting until regression passes!
             sample_in = ev.input_args[0] if ev.input_args and isinstance(ev.input_args[0], list) else []
             healed_rec, status = self.synthesizer.synthesize(
                 task_description=old_skill.docstring,
@@ -172,19 +172,46 @@ class SelfHealingSleep:
                 golden_output=ev.expected_output,
                 skill_name=old_skill.name,
                 day=day,
+                persist=False,
             )
             if healed_rec is None:
                 remaining_queue.append(ev)
                 continue
 
+            # Extract old & new default kwargs via AST so cross-schema Day-1 replay binds old field names cleanly!
+            def _default_kwargs(src: str, fname: str) -> Dict[str, Any]:
+                import ast as _ast
+                try:
+                    tree = _ast.parse(src)
+                    for node in tree.body:
+                        if isinstance(node, _ast.FunctionDef) and node.name == fname:
+                            args_list = node.args.args
+                            defs = node.args.defaults
+                            offset = len(args_list) - len(defs)
+                            out = {}
+                            for a, d in zip(args_list[offset:], defs):
+                                if isinstance(d, _ast.Constant):
+                                    out[a.arg] = d.value
+                            return out
+                except Exception:
+                    pass
+                return {}
+
+            old_defaults = _default_kwargs(old_skill.source_code, old_skill.name)
+            new_defaults = _default_kwargs(healed_rec.source_code, healed_rec.name)
+
             # Regression check: verify healed v2 STILL passes ALL prior Wake evidence cases!
             all_prior_ok = True
             for prior in old_skill.evidence:
+                replay_kwargs = dict(prior.input_kwargs)
+                for k, v in old_defaults.items():
+                    if k in new_defaults and k not in replay_kwargs and new_defaults[k] != v:
+                        replay_kwargs[k] = v
                 r = SubprocessSandbox.run(
                     code=healed_rec.source_code,
                     fn_name=healed_rec.name,
                     args=tuple(prior.input_args),
-                    kwargs=prior.input_kwargs,
+                    kwargs=replay_kwargs,
                 )
                 if not r.ok or r.value != prior.expected_output:
                     all_prior_ok = False
@@ -197,6 +224,9 @@ class SelfHealingSleep:
                 continue
 
             # Merge old + new evidence and re-promote as active healed v2!
+            healed_rec.input_schema_keys = sorted(
+                set(old_skill.input_schema_keys) | set(healed_rec.input_schema_keys)
+            )
             healed_rec.evidence = old_skill.evidence + [
                 EvidenceCase(
                     input_args=ev.input_args,

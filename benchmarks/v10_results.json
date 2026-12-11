@@ -1,0 +1,860 @@
+{
+  "meta": {
+    "hardware": "2-core CPU, 7.8GB RAM, 0 GPUs, 0 cloud APIs",
+    "model": "Qwen2.5-1.5B-Instruct-Q4_K_M",
+    "timestamp": "2026-12-11T02:57:39.788549+00:00",
+    "total_runtime_s": 434.23,
+    "epoch1_shared_cold_start": true,
+    "day1_escalation_shared_across_memory_baselines": true
+  },
+  "baselines": {
+    "raw_qwen": {
+      "epochs": {
+        "epoch1": {
+          "epoch": "epoch1",
+          "tasks_total": 4,
+          "tasks_passed": 0,
+          "pass_rate_pct": 0.0,
+          "llm_calls": 4,
+          "prompt_tokens": 686,
+          "completion_tokens": 323,
+          "total_tokens": 1009,
+          "total_ms": 48347.61,
+          "avg_ms_per_task": 12086.9,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "e1_euro",
+              "name": "Parse Euro Currency (price)",
+              "passed": false
+            },
+            {
+              "task_id": "e1_phone",
+              "name": "Normalize US Phones (phone)",
+              "passed": false
+            },
+            {
+              "task_id": "e1_pii",
+              "name": "Redact SSNs & Cards (note)",
+              "passed": false
+            },
+            {
+              "task_id": "e1_date",
+              "name": "Repair Mixed Dates (created_at)",
+              "passed": false
+            }
+          ]
+        },
+        "epoch2": {
+          "epoch": "epoch2",
+          "tasks_total": 4,
+          "tasks_passed": 0,
+          "pass_rate_pct": 0.0,
+          "llm_calls": 4,
+          "prompt_tokens": 615,
+          "completion_tokens": 396,
+          "total_tokens": 1011,
+          "total_ms": 50400.54,
+          "avg_ms_per_task": 12600.1,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "e2_euro",
+              "name": "Transfer: Euro Invoices (invoice_total)",
+              "passed": false
+            },
+            {
+              "task_id": "e2_phone",
+              "name": "Transfer: Callback Numbers (callback)",
+              "passed": false
+            },
+            {
+              "task_id": "e2_pii",
+              "name": "Transfer: Audit Logs (log_msg)",
+              "passed": false
+            },
+            {
+              "task_id": "e2_date",
+              "name": "Transfer: Billing Dates (billed_on)",
+              "passed": false
+            }
+          ]
+        },
+        "epoch3": {
+          "epoch": "epoch3",
+          "tasks_total": 4,
+          "tasks_passed": 0,
+          "pass_rate_pct": 0.0,
+          "llm_calls": 4,
+          "prompt_tokens": 764,
+          "completion_tokens": 512,
+          "total_tokens": 1276,
+          "total_ms": 65531.49,
+          "avg_ms_per_task": 16382.9,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "e3_euro_drift",
+              "name": "DRIFT: Space-Grouped Euro (amount_due)",
+              "passed": false
+            },
+            {
+              "task_id": "e3_phone_drift",
+              "name": "DRIFT: Phones With Extensions (contact_phone)",
+              "passed": false
+            },
+            {
+              "task_id": "e3_pii_drift",
+              "name": "DRIFT: PII + Email Compliance (audit_text)",
+              "passed": false
+            },
+            {
+              "task_id": "e3_date_drift",
+              "name": "DRIFT: Textual Month Dates (event_date)",
+              "passed": false
+            }
+          ]
+        },
+        "epoch3b": {
+          "epoch": "epoch3b",
+          "tasks_total": 4,
+          "tasks_passed": 0,
+          "pass_rate_pct": 0.0,
+          "llm_calls": 4,
+          "prompt_tokens": 629,
+          "completion_tokens": 326,
+          "total_tokens": 955,
+          "total_ms": 43663.44,
+          "avg_ms_per_task": 10915.9,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "e3b_euro",
+              "name": "Post-Heal: Unseen Space-Grouped Euro (net_eur)",
+              "passed": false
+            },
+            {
+              "task_id": "e3b_phone",
+              "name": "Post-Heal: Unseen Ext Phones (support_tel)",
+              "passed": false
+            },
+            {
+              "task_id": "e3b_pii",
+              "name": "Post-Heal: Unseen PII + Email (ticket_body)",
+              "passed": false
+            },
+            {
+              "task_id": "e3b_date",
+              "name": "Post-Heal: Unseen Textual Dates (shipped_on)",
+              "passed": false
+            }
+          ]
+        }
+      },
+      "totals": {
+        "tasks_total": 16,
+        "tasks_passed": 0,
+        "pass_rate_pct": 0.0,
+        "llm_calls": 16,
+        "prompt_tokens": 2694,
+        "completion_tokens": 1557,
+        "total_tokens": 4251,
+        "total_ms": 207943.1,
+        "avg_ms_per_task": 12996.4,
+        "skill_hits": 0,
+        "drift_quarantines": 0,
+        "drift_heals": 0,
+        "measured_local_cost_usd": 0.0
+      },
+      "vs_raw": {
+        "pass_rate_delta_pp": 0.0,
+        "token_reduction_pct": 0.0,
+        "llm_call_reduction_pct": 0.0,
+        "latency_speedup_x": 1.0
+      }
+    },
+    "text_dreaming": {
+      "epochs": {
+        "epoch1": {
+          "epoch": "epoch1",
+          "tasks_total": 4,
+          "tasks_passed": 0,
+          "pass_rate_pct": 0.0,
+          "llm_calls": 5,
+          "prompt_tokens": 908,
+          "completion_tokens": 410,
+          "total_tokens": 1318,
+          "total_ms": 62375.36,
+          "avg_ms_per_task": 15593.8,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "e1_euro",
+              "name": "Parse Euro Currency (price)",
+              "passed": false
+            },
+            {
+              "task_id": "e1_phone",
+              "name": "Normalize US Phones (phone)",
+              "passed": false
+            },
+            {
+              "task_id": "e1_pii",
+              "name": "Redact SSNs & Cards (note)",
+              "passed": false
+            },
+            {
+              "task_id": "e1_date",
+              "name": "Repair Mixed Dates (created_at)",
+              "passed": false
+            }
+          ]
+        },
+        "epoch2": {
+          "epoch": "epoch2",
+          "tasks_total": 4,
+          "tasks_passed": 0,
+          "pass_rate_pct": 0.0,
+          "llm_calls": 4,
+          "prompt_tokens": 971,
+          "completion_tokens": 317,
+          "total_tokens": 1288,
+          "total_ms": 45085.78,
+          "avg_ms_per_task": 11271.4,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "e2_euro",
+              "name": "Transfer: Euro Invoices (invoice_total)",
+              "passed": false
+            },
+            {
+              "task_id": "e2_phone",
+              "name": "Transfer: Callback Numbers (callback)",
+              "passed": false
+            },
+            {
+              "task_id": "e2_pii",
+              "name": "Transfer: Audit Logs (log_msg)",
+              "passed": false
+            },
+            {
+              "task_id": "e2_date",
+              "name": "Transfer: Billing Dates (billed_on)",
+              "passed": false
+            }
+          ]
+        },
+        "epoch3": {
+          "epoch": "epoch3",
+          "tasks_total": 4,
+          "tasks_passed": 0,
+          "pass_rate_pct": 0.0,
+          "llm_calls": 4,
+          "prompt_tokens": 1120,
+          "completion_tokens": 428,
+          "total_tokens": 1548,
+          "total_ms": 55893.31,
+          "avg_ms_per_task": 13973.3,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "e3_euro_drift",
+              "name": "DRIFT: Space-Grouped Euro (amount_due)",
+              "passed": false
+            },
+            {
+              "task_id": "e3_phone_drift",
+              "name": "DRIFT: Phones With Extensions (contact_phone)",
+              "passed": false
+            },
+            {
+              "task_id": "e3_pii_drift",
+              "name": "DRIFT: PII + Email Compliance (audit_text)",
+              "passed": false
+            },
+            {
+              "task_id": "e3_date_drift",
+              "name": "DRIFT: Textual Month Dates (event_date)",
+              "passed": false
+            }
+          ]
+        },
+        "epoch3b": {
+          "epoch": "epoch3b",
+          "tasks_total": 4,
+          "tasks_passed": 0,
+          "pass_rate_pct": 0.0,
+          "llm_calls": 4,
+          "prompt_tokens": 985,
+          "completion_tokens": 400,
+          "total_tokens": 1385,
+          "total_ms": 54712.97,
+          "avg_ms_per_task": 13678.2,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "e3b_euro",
+              "name": "Post-Heal: Unseen Space-Grouped Euro (net_eur)",
+              "passed": false
+            },
+            {
+              "task_id": "e3b_phone",
+              "name": "Post-Heal: Unseen Ext Phones (support_tel)",
+              "passed": false
+            },
+            {
+              "task_id": "e3b_pii",
+              "name": "Post-Heal: Unseen PII + Email (ticket_body)",
+              "passed": false
+            },
+            {
+              "task_id": "e3b_date",
+              "name": "Post-Heal: Unseen Textual Dates (shipped_on)",
+              "passed": false
+            }
+          ]
+        }
+      },
+      "totals": {
+        "tasks_total": 16,
+        "tasks_passed": 0,
+        "pass_rate_pct": 0.0,
+        "llm_calls": 17,
+        "prompt_tokens": 3984,
+        "completion_tokens": 1555,
+        "total_tokens": 5539,
+        "total_ms": 218067.4,
+        "avg_ms_per_task": 13629.2,
+        "skill_hits": 0,
+        "drift_quarantines": 0,
+        "drift_heals": 0,
+        "measured_local_cost_usd": 0.0
+      },
+      "vs_raw": {
+        "pass_rate_delta_pp": 0.0,
+        "token_reduction_pct": -30.3,
+        "llm_call_reduction_pct": -6.2,
+        "latency_speedup_x": 0.95
+      }
+    },
+    "frozen_skills": {
+      "epochs": {
+        "epoch1": {
+          "epoch": "epoch1",
+          "tasks_total": 4,
+          "tasks_passed": 0,
+          "pass_rate_pct": 0.0,
+          "llm_calls": 4,
+          "prompt_tokens": 686,
+          "completion_tokens": 323,
+          "total_tokens": 1009,
+          "total_ms": 48347.61,
+          "avg_ms_per_task": 12086.9,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "e1_euro",
+              "name": "Parse Euro Currency (price)",
+              "passed": false
+            },
+            {
+              "task_id": "e1_phone",
+              "name": "Normalize US Phones (phone)",
+              "passed": false
+            },
+            {
+              "task_id": "e1_pii",
+              "name": "Redact SSNs & Cards (note)",
+              "passed": false
+            },
+            {
+              "task_id": "e1_date",
+              "name": "Repair Mixed Dates (created_at)",
+              "passed": false
+            }
+          ]
+        },
+        "epoch2": {
+          "epoch": "epoch2",
+          "tasks_total": 4,
+          "tasks_passed": 4,
+          "pass_rate_pct": 100.0,
+          "llm_calls": 0,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "total_ms": 313.74,
+          "avg_ms_per_task": 78.4,
+          "skill_hits": 4,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "e2_euro",
+              "name": "Transfer: Euro Invoices (invoice_total)",
+              "passed": true
+            },
+            {
+              "task_id": "e2_phone",
+              "name": "Transfer: Callback Numbers (callback)",
+              "passed": true
+            },
+            {
+              "task_id": "e2_pii",
+              "name": "Transfer: Audit Logs (log_msg)",
+              "passed": true
+            },
+            {
+              "task_id": "e2_date",
+              "name": "Transfer: Billing Dates (billed_on)",
+              "passed": true
+            }
+          ]
+        },
+        "epoch3": {
+          "epoch": "epoch3",
+          "tasks_total": 4,
+          "tasks_passed": 1,
+          "pass_rate_pct": 25.0,
+          "llm_calls": 0,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "total_ms": 321.23,
+          "avg_ms_per_task": 80.3,
+          "skill_hits": 4,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "e3_euro_drift",
+              "name": "DRIFT: Space-Grouped Euro (amount_due)",
+              "passed": true
+            },
+            {
+              "task_id": "e3_phone_drift",
+              "name": "DRIFT: Phones With Extensions (contact_phone)",
+              "passed": false
+            },
+            {
+              "task_id": "e3_pii_drift",
+              "name": "DRIFT: PII + Email Compliance (audit_text)",
+              "passed": false
+            },
+            {
+              "task_id": "e3_date_drift",
+              "name": "DRIFT: Textual Month Dates (event_date)",
+              "passed": false
+            }
+          ]
+        },
+        "epoch3b": {
+          "epoch": "epoch3b",
+          "tasks_total": 4,
+          "tasks_passed": 1,
+          "pass_rate_pct": 25.0,
+          "llm_calls": 0,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "total_ms": 295.7,
+          "avg_ms_per_task": 73.9,
+          "skill_hits": 4,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "e3b_euro",
+              "name": "Post-Heal: Unseen Space-Grouped Euro (net_eur)",
+              "passed": true
+            },
+            {
+              "task_id": "e3b_phone",
+              "name": "Post-Heal: Unseen Ext Phones (support_tel)",
+              "passed": false
+            },
+            {
+              "task_id": "e3b_pii",
+              "name": "Post-Heal: Unseen PII + Email (ticket_body)",
+              "passed": false
+            },
+            {
+              "task_id": "e3b_date",
+              "name": "Post-Heal: Unseen Textual Dates (shipped_on)",
+              "passed": false
+            }
+          ]
+        }
+      },
+      "totals": {
+        "tasks_total": 16,
+        "tasks_passed": 6,
+        "pass_rate_pct": 37.5,
+        "llm_calls": 4,
+        "prompt_tokens": 686,
+        "completion_tokens": 323,
+        "total_tokens": 1009,
+        "total_ms": 49278.3,
+        "avg_ms_per_task": 3079.9,
+        "skill_hits": 12,
+        "drift_quarantines": 0,
+        "drift_heals": 0,
+        "measured_local_cost_usd": 0.0
+      },
+      "vs_raw": {
+        "pass_rate_delta_pp": 37.5,
+        "token_reduction_pct": 76.3,
+        "llm_call_reduction_pct": 75.0,
+        "latency_speedup_x": 4.22
+      }
+    },
+    "sleepbrain_v1": {
+      "epochs": {
+        "epoch1": {
+          "epoch": "epoch1",
+          "tasks_total": 4,
+          "tasks_passed": 0,
+          "pass_rate_pct": 0.0,
+          "llm_calls": 4,
+          "prompt_tokens": 686,
+          "completion_tokens": 323,
+          "total_tokens": 1009,
+          "total_ms": 48347.61,
+          "avg_ms_per_task": 12086.9,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "e1_euro",
+              "name": "Parse Euro Currency (price)",
+              "passed": false
+            },
+            {
+              "task_id": "e1_phone",
+              "name": "Normalize US Phones (phone)",
+              "passed": false
+            },
+            {
+              "task_id": "e1_pii",
+              "name": "Redact SSNs & Cards (note)",
+              "passed": false
+            },
+            {
+              "task_id": "e1_date",
+              "name": "Repair Mixed Dates (created_at)",
+              "passed": false
+            }
+          ]
+        },
+        "epoch2": {
+          "epoch": "epoch2",
+          "tasks_total": 4,
+          "tasks_passed": 4,
+          "pass_rate_pct": 100.0,
+          "llm_calls": 0,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "total_ms": 307.7,
+          "avg_ms_per_task": 76.9,
+          "skill_hits": 4,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "e2_euro",
+              "name": "Transfer: Euro Invoices (invoice_total)",
+              "passed": true
+            },
+            {
+              "task_id": "e2_phone",
+              "name": "Transfer: Callback Numbers (callback)",
+              "passed": true
+            },
+            {
+              "task_id": "e2_pii",
+              "name": "Transfer: Audit Logs (log_msg)",
+              "passed": true
+            },
+            {
+              "task_id": "e2_date",
+              "name": "Transfer: Billing Dates (billed_on)",
+              "passed": true
+            }
+          ]
+        },
+        "epoch3": {
+          "epoch": "epoch3",
+          "tasks_total": 4,
+          "tasks_passed": 1,
+          "pass_rate_pct": 25.0,
+          "llm_calls": 3,
+          "prompt_tokens": 585,
+          "completion_tokens": 438,
+          "total_tokens": 1023,
+          "total_ms": 45679.38,
+          "avg_ms_per_task": 11419.8,
+          "skill_hits": 1,
+          "drift_quarantines": 3,
+          "drift_heals": 3,
+          "tasks": [
+            {
+              "task_id": "e3_euro_drift",
+              "name": "DRIFT: Space-Grouped Euro (amount_due)",
+              "passed": true
+            },
+            {
+              "task_id": "e3_phone_drift",
+              "name": "DRIFT: Phones With Extensions (contact_phone)",
+              "passed": false
+            },
+            {
+              "task_id": "e3_pii_drift",
+              "name": "DRIFT: PII + Email Compliance (audit_text)",
+              "passed": false
+            },
+            {
+              "task_id": "e3_date_drift",
+              "name": "DRIFT: Textual Month Dates (event_date)",
+              "passed": false
+            }
+          ]
+        },
+        "epoch3b": {
+          "epoch": "epoch3b",
+          "tasks_total": 4,
+          "tasks_passed": 4,
+          "pass_rate_pct": 100.0,
+          "llm_calls": 0,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "total_ms": 341.53,
+          "avg_ms_per_task": 85.4,
+          "skill_hits": 4,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "e3b_euro",
+              "name": "Post-Heal: Unseen Space-Grouped Euro (net_eur)",
+              "passed": true
+            },
+            {
+              "task_id": "e3b_phone",
+              "name": "Post-Heal: Unseen Ext Phones (support_tel)",
+              "passed": true
+            },
+            {
+              "task_id": "e3b_pii",
+              "name": "Post-Heal: Unseen PII + Email (ticket_body)",
+              "passed": true
+            },
+            {
+              "task_id": "e3b_date",
+              "name": "Post-Heal: Unseen Textual Dates (shipped_on)",
+              "passed": true
+            }
+          ]
+        }
+      },
+      "totals": {
+        "tasks_total": 16,
+        "tasks_passed": 9,
+        "pass_rate_pct": 56.2,
+        "llm_calls": 7,
+        "prompt_tokens": 1271,
+        "completion_tokens": 761,
+        "total_tokens": 2032,
+        "total_ms": 94676.2,
+        "avg_ms_per_task": 5917.3,
+        "skill_hits": 9,
+        "drift_quarantines": 3,
+        "drift_heals": 3,
+        "measured_local_cost_usd": 0.0
+      },
+      "vs_raw": {
+        "pass_rate_delta_pp": 56.2,
+        "token_reduction_pct": 52.2,
+        "llm_call_reduction_pct": 56.2,
+        "latency_speedup_x": 2.2
+      }
+    }
+  },
+  "modeled_cloud_api": {
+    "disclaimer": "MODELED PROJECTION ONLY \u2014 benchmark ran 100% locally on Qwen2.5-1.5B-Instruct-Q4_K_M ($0.00 actual spend). Projected USD applies public list rates to exact measured local prompt/completion tokens.",
+    "assumptions_per_1m_usd": {
+      "gpt-4o-mini": {
+        "input": 0.15,
+        "output": 0.6
+      },
+      "gpt-4o": {
+        "input": 2.5,
+        "output": 10.0
+      },
+      "claude-3.5-sonnet": {
+        "input": 3.0,
+        "output": 15.0
+      }
+    },
+    "models": {
+      "gpt-4o-mini": {
+        "raw_qwen": {
+          "run_equivalent_usd": 0.001338,
+          "steady_state_1k_tasks_usd": 0.0825
+        },
+        "text_dreaming": {
+          "run_equivalent_usd": 0.001531,
+          "steady_state_1k_tasks_usd": 0.084
+        },
+        "frozen_skills": {
+          "run_equivalent_usd": 0.000297,
+          "steady_state_1k_tasks_usd": 0.0
+        },
+        "sleepbrain_v1": {
+          "run_equivalent_usd": 0.000647,
+          "steady_state_1k_tasks_usd": 0.0
+        }
+      },
+      "gpt-4o": {
+        "raw_qwen": {
+          "run_equivalent_usd": 0.022305,
+          "steady_state_1k_tasks_usd": 1.3744
+        },
+        "text_dreaming": {
+          "run_equivalent_usd": 0.02551,
+          "steady_state_1k_tasks_usd": 1.3994
+        },
+        "frozen_skills": {
+          "run_equivalent_usd": 0.004945,
+          "steady_state_1k_tasks_usd": 0.0
+        },
+        "sleepbrain_v1": {
+          "run_equivalent_usd": 0.010787,
+          "steady_state_1k_tasks_usd": 0.0
+        }
+      },
+      "claude-3.5-sonnet": {
+        "raw_qwen": {
+          "run_equivalent_usd": 0.031437,
+          "steady_state_1k_tasks_usd": 1.9463
+        },
+        "text_dreaming": {
+          "run_equivalent_usd": 0.035277,
+          "steady_state_1k_tasks_usd": 1.917
+        },
+        "frozen_skills": {
+          "run_equivalent_usd": 0.006903,
+          "steady_state_1k_tasks_usd": 0.0
+        },
+        "sleepbrain_v1": {
+          "run_equivalent_usd": 0.015228,
+          "steady_state_1k_tasks_usd": 0.0
+        }
+      }
+    }
+  },
+  "artifacts": {
+    "compiled_skills": [
+      {
+        "name": "skill_euro_currency",
+        "version": 1,
+        "status": "active",
+        "sha256": "c54423fb2f0e6e12",
+        "signature": "skill_euro_currency(rows, field=\"price\")",
+        "source_code": "def skill_euro_currency(rows, field='price'):\n    \"\"\"Convert European currency strings in field 'price' (like '1.234,56 \u20ac' or '89,50 EUR') into rounded float values.\"\"\"\n    if isinstance(rows, dict):\n        return skill_euro_currency([rows], field=field)[0]\n    out = []\n    for r in rows:\n        nr = dict(r)\n        s = re.sub('[^0-9.,]', '', str(nr[field]))\n        nr[field] = round(float(s.replace('.', '').replace(',', '.')), 2)\n        out.append(nr)\n    return out"
+      },
+      {
+        "name": "skill_iso_date",
+        "version": 2,
+        "status": "active",
+        "sha256": "047c38e2bf81d330",
+        "signature": "skill_iso_date(rows, field=\"event_date\")",
+        "source_code": "def skill_iso_date(rows, field='event_date'):\n    \"\"\"Standardize dates in field 'created_at' from 'YYYY/MM/DD' or 'DD-MM-YYYY' or ISO timestamps into 'YYYY-MM-DD'.\"\"\"\n    if isinstance(rows, dict):\n        return skill_iso_date([rows], field=field)[0]\n    months = {'jan': '01', 'feb': '02', 'mar': '03', 'apr': '04', 'may': '05', 'jun': '06', 'jul': '07', 'aug': '08', 'sep': '09', 'oct': '10', 'nov': '11', 'dec': '12'}\n    out = []\n    for r in rows:\n        nr = dict(r)\n        s = str(nr[field]).strip().split('T')[0]\n        m_txt = re.match('^(\\\\d{1,2})\\\\s+([A-Za-z]{3})\\\\s+(\\\\d{4})$', s)\n        if m_txt:\n            s = f\"{m_txt.group(3)}-{months.get(m_txt.group(2).lower(), '01')}-{int(m_txt.group(1)):02d}\"\n        else:\n            s = s.replace('/', '-')\n            m = re.match('^(\\\\d{2})-(\\\\d{2})-(\\\\d{4})$', s)\n            if m:\n                s = f'{m.group(3)}-{m.group(2)}-{m.group(1)}'\n        nr[field] = s\n        out.append(nr)\n    return out"
+      },
+      {
+        "name": "skill_pii_redact",
+        "version": 2,
+        "status": "active",
+        "sha256": "24c18b8f513894d0",
+        "signature": "skill_pii_redact(rows, field=\"audit_text\")",
+        "source_code": "def skill_pii_redact(rows, field='audit_text'):\n    \"\"\"In field 'note', replace SSNs (XXX-XX-XXXX) with '[SSN]' and 16-digit cards (XXXX-XXXX-XXXX-XXXX) with '[CARD]'.\"\"\"\n    if isinstance(rows, dict):\n        return skill_pii_redact([rows], field=field)[0]\n    out = []\n    for r in rows:\n        nr = dict(r)\n        s = str(nr[field])\n        s = re.sub('\\\\b\\\\d{3}-\\\\d{2}-\\\\d{4}\\\\b', '[SSN]', s)\n        s = re.sub('\\\\b\\\\d{4}-\\\\d{4}-\\\\d{4}-\\\\d{4}\\\\b', '[CARD]', s)\n        s = re.sub('[A-Za-z0-9._%+\\\\-]+@[A-Za-z0-9.\\\\-]+\\\\.[A-Za-z]{2,}', '[EMAIL]', s)\n        nr[field] = s\n        out.append(nr)\n    return out"
+      },
+      {
+        "name": "skill_us_phone",
+        "version": 2,
+        "status": "active",
+        "sha256": "92ee8bcad7813c36",
+        "signature": "skill_us_phone(rows, field=\"contact_phone\")",
+        "source_code": "def skill_us_phone(rows, field='contact_phone'):\n    \"\"\"Standardize 10-digit US phone numbers in field 'phone' (like '(415) 555-0199' or '212.555.0147') into '+1-XXX-XXX-XXXX'.\"\"\"\n    if isinstance(rows, dict):\n        return skill_us_phone([rows], field=field)[0]\n    out = []\n    for r in rows:\n        nr = dict(r)\n        raw = re.split('(?:ext\\\\.?|x)\\\\s*\\\\d+', str(nr[field]), flags=re.I)[0]\n        d = re.sub('\\\\D', '', raw)\n        if d.startswith('001'):\n            d = d[3:]\n        elif len(d) == 11 and d.startswith('1'):\n            d = d[1:]\n        nr[field] = f'+1-{d[:3]}-{d[3:6]}-{d[6:10]}'\n        out.append(nr)\n    return out"
+      }
+    ],
+    "drift_case_showdown": {
+      "task_id": "e3_phone_drift",
+      "name": "DRIFT: Phones With Extensions (contact_phone)",
+      "raw_passed": false,
+      "notes_passed": false,
+      "frozen_passed": false,
+      "frozen_error": "Contract/output mismatch on drifted format",
+      "sleepbrain_quarantined": "skill_us_phone",
+      "sleepbrain_reason": "QUARANTINED `skill_us_phone`: Postcondition contract violated under Execution Shift",
+      "sleepbrain_recovered": true
+    },
+    "morning_diffs": {
+      "sleep_1": {
+        "day": 1,
+        "compiled": [
+          "skill_euro_currency",
+          "skill_us_phone",
+          "skill_pii_redact",
+          "skill_iso_date"
+        ],
+        "healed": [],
+        "quarantined": [],
+        "pruned": [],
+        "active_skills": 4,
+        "total_tokens_saved": 0,
+        "total_ms_saved": 0.0
+      },
+      "sleep_2": {
+        "day": 3,
+        "compiled": [],
+        "healed": [
+          "skill_us_phone",
+          "skill_pii_redact",
+          "skill_iso_date"
+        ],
+        "quarantined": [
+          "skill_iso_date",
+          "skill_pii_redact",
+          "skill_us_phone"
+        ],
+        "pruned": [],
+        "active_skills": 4,
+        "total_tokens_saved": 700,
+        "total_ms_saved": 15860.1
+      }
+    },
+    "text_dreaming_notes": "- `re.sub(r'[^0-9.,]', '', str(nr['price']))`\n- `re.sub(r'\\D', '', str(nr['phone']))`\n- `re.sub(r'\\\n- re.sub(r'[^0-9.,]', '', str(nr['note']))`\n- `re.sub(r'[^0-9.,]', '', str(nr['created_at']).strip().split('T')[0])`"
+  }
+}

@@ -83,8 +83,10 @@ from sleepbrain.repo_synthesizer import (
     SynthesizedRepoSkill,
 )
 from sleepbrain.repo_pr_agent import LocalRepoPRLLMAdapter, RepoPRAgent
+from sleepbrain.telemetry import CallRecord, CompoundingMetrics, EpochSummary, TrackedLocalQwenAdapter
+from sleepbrain.demo import run_demo
 
-__version__ = "1.0.0rc1"
+__version__ = "1.0.0"
 
 __all__ = [
     "World",
@@ -164,5 +166,10 @@ __all__ = [
     "SynthesizedRepoSkill",
     "LocalRepoPRLLMAdapter",
     "RepoPRAgent",
+    "CallRecord",
+    "CompoundingMetrics",
+    "EpochSummary",
+    "TrackedLocalQwenAdapter",
+    "run_demo",
 ]
 

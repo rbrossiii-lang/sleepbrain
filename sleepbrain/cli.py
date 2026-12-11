@@ -226,6 +226,10 @@ def main(argv=None):
     p_mcp.add_argument("--workspace", default=".sleepbrain", help="Workspace directory for SQLite skill store")
     p_sk = sub.add_parser("skills", help="List all Sleep-compiled skills in the local store")
     p_sk.add_argument("--workspace", default=".sleepbrain", help="Workspace directory for SQLite skill store")
+    p_demo = sub.add_parser("demo", help="Run the 6-act self-healing skill compiler terminal showdown")
+    p_demo.add_argument("--live", action="store_true", help="Use live local Qwen2.5-1.5B-Instruct GGUF")
+    p_demo.add_argument("--model", default="models/qwen2.5-1.5b-instruct-q4_k_m.gguf", help="Path to local GGUF model")
+    p_demo.add_argument("--workspace", default=None, help="Optional workspace dir (uses temp dir by default)")
     args = parser.parse_args(argv)
     if args.command == "bench":
         cmd_bench()
@@ -233,6 +237,9 @@ def main(argv=None):
         cmd_mcp(args.workspace)
     elif args.command == "skills":
         cmd_skills(args.workspace)
+    elif args.command == "demo":
+        from sleepbrain.demo import run_demo
+        run_demo(live=args.live, model_path=args.model, workspace=args.workspace)
     else:
         parser.print_help()
         return 1

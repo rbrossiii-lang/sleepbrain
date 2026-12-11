@@ -267,10 +267,11 @@ class LLMSkillSynthesizer:
         golden_output: Any,
         skill_name: Optional[str] = None,
         day: int = 1,
+        persist: bool = True,
     ) -> Tuple[Optional[SkillRecord], str]:
         """
         Generalize a winning Wake `solve(rows)` function into a verified, reusable
-        SkillRecord and persist it into `SkillStore`.
+        SkillRecord and optionally persist it into `SkillStore`.
         """
         fn_name = skill_name or _slugify_skill_name(task_description)
         extracted = ASTLiteralExtractor.extract(wake_code, sample_input)
@@ -338,5 +339,6 @@ class LLMSkillSynthesizer:
             created_day=day,
             last_used_day=day,
         )
-        self.store.upsert(record)
+        if persist:
+            self.store.upsert(record)
         return record, "admitted"
