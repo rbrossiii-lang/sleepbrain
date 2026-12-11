@@ -3,15 +3,16 @@
 > Inspired by LangChain's *Building Persistent Agents* (Dec 8, 2026), this file is the living checklist that drives our autonomous research loop between conversations.
 
 ## North-Star Goal (Target Date: 2027-01-07)
-Turn **SleepBrain** (`rbrossiii-lang/sleepbrain`) into an open-source, self-improving **Persistent Agent Engine** that doesn't just clean up English notes during "sleep/dreaming" — it **compiles proven multi-step work into real, runnable Python tools**, verifies actions before trusting them, and compounds its own capabilities exponentially across real-world domains.
+Turn **SleepBrain** (`rbrossiii-lang/sleepbrain`) into the category-defining open-source **Local Self-Healing Auto-Automation Compiler (Skill Cache) for AI Agents** — plugging into Claude Code, Cursor, LangGraph, or local models via a 5-line SDK (`SleepBrainEngine`) and zero-dependency MCP server (`sleepbrain mcp`) to turn slow, repetitive AI reasoning into `<100ms`, `$0` verified local Python tools overnight during Sleep, and **automatically detect format/code drift, quarantine stale tools, and self-heal them overnight with zero regressions**.
 
-### Measurable Success Metrics
-- **Cross-Domain Generalization (Zero Core Compiler Changes):** Proven across **5 domains** — Visual Blueprints (`100%`), Business Data (`100%`), Server Incident Triage (`100%`), **Real Multi-File Python Repo Maintenance (`93.3%` overall, `100%` Tier 3 in `2.5` calls)**, and **Cross-Repo Real `pytest` PRs (`v10.0`: Tag-Free AST synthesis solves `5/5` unseen Tier 2 transfer repos + `3/4` unseen 5-module Tier 3 Enterprise repos via `pytest`)**.
-- **Compounding Depth:** **28 auto-compiled runnable workflow tools** (`compiled_tools.py` 9, `compiled_ops_tools.py` 8, `compiled_repo_tools.py` 11; stacked to Depth 3, `py_compile=True`) + **12 Sleep-synthesized Python skills** (`synthesized_skills.py` 6 open-ended, `synthesized_repo_skills.py` 6 `rename_verified=True` AST repo skills up to Depth 2).
-- **Live Local AI Proof (`Qwen2.5-1.5B-Instruct`, zero API keys):**
-  - Open-Ended Python Coding (`v9.5`): `0%` Raw → `25%` Notes → **`83.3%` (5/6; `100%` 3/3 T3 on Attempt #1 in `4.7` avg lines)**.
-  - Cross-Repo Live `pytest` PRs (`v10.0`): **`0/6` (`0.0%`) Raw AI & `0/6` (`0.0%`) English Notes** → **`5/6` (`83.3%`) SleepBrain v10 (`3/3` `100%` Tier 2 Transfer, `2/3` Tier 3 Enterprise on Attempt #1 in `3` lines each; `3.8` avg lines)**.
-- **Zero Fluff / 100% Verified:** **`19/19` automated unit tests passing** in `44.9s` + `sleepbrain bench` reproducing all **5 domains** in **`22.15s`**, pushed cleanly to GitHub.
+### Measurable Success Metrics (Verified on `v1.0.0`)
+- **4-Baseline Live Local AI Proof (`Qwen2.5-1.5B`, `$0.00` spend, zero oracle leakage, `benchmarks/v10_results.json`):**
+  - Raw AI: `0/16 (0.0%)` | `4,251` tokens | `12,996 ms/task`
+  - Written English-Note Dreaming: `0/16 (0.0%)` | `5,539` tokens (**-30.3% token bloat**)
+  - Frozen Compiled Skills: `6/16 (37.5%)` — shatters permanently (`1/4`) after Day 3 drift
+  - **SleepBrain v1.0.0:** **`9/16 (56.2%)`** | **`4/4 (100%)` Day 2 (`76.9ms`, `0` tokens)** | **`3/3` drifted skills quarantined & self-healed to `v2` overnight (0 regressions)** | **`4/4 (100%)` Post-Heal Wave (`85.4ms`, `0` tokens)** | **`+52.2%` tokens saved** | **`2.2×` faster overall**.
+- **Cross-Repo Real `pytest` PRs (`v10.0`):** Live `Qwen2.5-1.5B`: **`0/6` Raw & `0/6` English Notes → `5/6 (83.3%)` SleepBrain** (`3/3` `100%` unseen Tier 2 transfer, `2/3` Tier 3 Enterprise on Attempt #1 in 3 lines).
+- **Security & Skeptic-Proof Core:** `SubprocessSandbox` blocks **10/10** adversarial escape/DoS attacks; static audit enforces **0 oracle leakage** and **0 hardcoded domain tags**; **29/29 unit & integration tests passing**.
 
 ---
 
@@ -40,8 +41,27 @@ Turn **SleepBrain** (`rbrossiii-lang/sleepbrain`) into an open-source, self-impr
   - **Day 3:** Drop-in 5-line Python SDK (`SleepBrainEngine`) + **zero-dependency local MCP server (`sleepbrain mcp`)** dynamically registering every compiled Python tool on `stdio` (`tools/list` + `tools/call` verified end-to-end!).
 - [x] **v1.0.0 Day 4 (Grand Finale) — 4-Baseline Live Sequential Proof + 60s Demo + Offline Proof Report (`telemetry.py`, `demo.py`, `run_v10_proof.py`, `build_v10_report.py`, `sleepbrain_v10_proof.html`):**
   Fixed cross-schema self-healing regression replay (`persist=False` + AST default-kwarg binding). Ran the live 4-baseline `Qwen2.5-1.5B` 3-epoch + post-heal proof (`434s` on 2-core CPU, `$0.00` spend, zero oracle leakage): **Raw AI `0/16 (0%)` (`4,251` tok)** | **Written Notes `0/16 (0%)` (`5,539` tok, `-30.3%` bloat!)** | **Frozen Skills `6/16 (37.5%)` (`1/4` after drift)** | **SleepBrain v1.0 `9/16 (56.2%)` (`4/4` Day 2, `3/3` drift quarantined & self-healed to `v2` overnight with 0 regressions, `4/4` `100%` Post-Heal Wave in `<100ms` with `0` tokens, `+52.2%` token reduction, `2.2×` faster)**. Shipped `sleepbrain demo [--live]`, offline `sleepbrain_v10_proof.html`, and final `v1.0.0` README + Claude Code/Cursor MCP docs.
-- [ ] **v1.1.0 — Surgical AST/Line-Diff Repo PR Editor + Real Open-Source GitHub Issue Replay (Next Compounding Leap):**
-  Upgrade `RepoPRAgent` from whole-file overwrites to surgical function/line-diff patching so `Qwen2.5-1.5B` hits `6/6 (100%)` on hybrid multi-file repos AND replays real public GitHub issue test failures ahead of our **January 7, 2027** launch!
+- [ ] **v1.1.0 — Surgical AST/Line-Diff Repo PR Editor + Real Open-Source GitHub Issue Replay:**
+  Upgrade `RepoPRAgent` (`sleepbrain/repo_pr_agent.py`) from whole-file string overwrites to surgical AST function/line-diff patching so live `Qwen2.5-1.5B` solves hybrid multi-file repos (`ent_feature_store` novel `clean_tag` bug → `6/6` `100%` target), AND build a real public GitHub issue replay harness that clones real open-source Python bugs with failing `pytest` suites and proves SleepBrain compiles reusable fixes overnight.
+- [ ] **v1.2.0 — Live MCP Self-Healing Loop & Real Agent Harness Proof (`sleepbrain mcp`):**
+  Build an end-to-end automated harness simulating a real external AI agent (Claude Code / Cursor style MCP client) calling `sleepbrain mcp` over `stdio` across 3 simulated days: Day 1 cold start → overnight Sleep compiles `skill:<name>` → Day 2 instant `<100ms` `$0` MCP hits → Day 3 sudden schema/API drift triggers live `DriftGuard` quarantine → overnight `SelfHealingSleep` heals to `v2` (0 regressions) → Day 4 seamless `v2` MCP recovery. Export live latency/token proof to `benchmarks/v12_mcp_self_heal.json`.
+- [ ] **v1.3.0 — Multi-Step Composite Skill Chaining & Autonomous Cost-Router:**
+  Upgrade `LLMSkillSynthesizer` and `SleepBrainEngine` to detect recurring multi-tool chains (`skill_A → skill_B → skill_C`) in execution logs, fuse them into single verified composite Python tools during Sleep, and automatically route repeat work to `<100ms` `$0` local tools while escalating only truly novel tasks to an LLM — proving 60–80%+ real token reduction on multi-day agent workloads.
+- [ ] **v1.4.0 — Adversarial Red-Team Gauntlet & Launch-Ready Public Proof Refresh:**
+  Run a brutal red-team suite (prompt injection inside data payloads, adversarial file/schema drift, malicious code synthesis attempts, static anti-leakage & zero-template audits) against all `v1.0–v1.3` modules, regenerate `sleepbrain_v10_proof.html` from real measured JSONs, and polish `docs/LAUNCH_POST.md` (keep private in-repo until January 7, 2027 or explicit user approval).
+
+---
+
+## 100× Operating Doctrine (Non-Negotiable Every Autonomous Run)
+1. **Compound Exponentially:** Every 9:00 AM / 5:00 PM run must ship a step-function leap — never cosmetic tweaks or toy benchmarks.
+2. **Use Parallel Subagents When Valuable:** Spawn a Frontier Scout, Builder, and **Adversarial Red-Team Skeptic** in parallel on big leaps so every new capability is attacked before shipping.
+3. **5 Non-Negotiable Engineering Rules:**
+   - **Zero Oracle Leakage:** Retrievers/routers/prompts must never peek at expected answers.
+   - **Zero Hardcoded Domain Tags / Templates:** Generalize purely from execution/AST diffs.
+   - **Deterministic Verification Only:** Never trust small models to self-judge — verify inside `SubprocessSandbox` / `pytest` / counterfactual perturbation checks.
+   - **Honest Measured Numbers First:** Always report real executed local numbers; explicitly badge any cloud cost projections as modeled.
+   - **1-Command Reproducibility:** Always `git pull --rebase origin main` first, install via `pip install -e . --no-deps` (+ `pytest`), run `python3 -m unittest discover -s tests -v`, verify `sleepbrain demo`, and push cleanly to `main`.
+4. **Stay Quiet Publicly Until Launch:** Never post on X, Hacker News, or public forums — update `docs/LAUNCH_POST.md` quietly in-repo until **January 7, 2027** or explicit user approval.
 
 ---
 
