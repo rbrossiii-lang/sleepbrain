@@ -26,10 +26,14 @@ import datetime
 import json
 import math
 import os
+import posixpath
 import re
-from typing import Any, Dict, List, Optional, Set, Tuple
+import types as _types
+import typing as _typing
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
 from sleepbrain.repo_pr_benchmark import RepoPRTask, run_multi_repo_pytest, run_repo_pytest
+from sleepbrain.sandbox import HardenedASTGate, _FORBIDDEN_ATTR_NAMES
 from sleepbrain.synthesizer import FORBIDDEN_CALLS, SAFE_BUILTINS
 
 
@@ -44,12 +48,82 @@ REPO_ALLOWED_IMPORTS: Set[str] = {
     "synthesized_repo_skills",
 }
 
+_REPO_FORBIDDEN_ATTRS: Set[str] = (
+    set(_FORBIDDEN_ATTR_NAMES)
+    | set(FORBIDDEN_CALLS)
+    | {
+        "sys",
+        "os",
+        "subprocess",
+        "importlib",
+        "ctypes",
+        "types",
+        "inspect",
+        "weakref",
+        "marshal",
+        "pickle",
+        "builtins",
+        "open",
+        "bltns",
+        "enum",
+        "codecs",
+        "main",
+    }
+)
+
+
+def _canon_repo_path(rel_path: str) -> str:
+    return posixpath.normpath(rel_path.replace("\\", "/"))
+
+
+def _is_safe_repo_rel_path(rel_path: str) -> bool:
+    if not isinstance(rel_path, str) or not rel_path or "\x00" in rel_path:
+        return False
+    unix = rel_path.replace("\\", "/")
+    if unix.startswith("/") or unix.startswith("~") or ".." in unix.split("/"):
+        return False
+    norm = posixpath.normpath(unix)
+    if norm in ("", ".", "..") or norm.startswith("../"):
+        return False
+    low = norm.lower()
+    if low == ".git" or low.startswith(".git/"):
+        return False
+    return True
+
+
+def _is_protected_repo_path(rel_path: str, extra_protected_norms: Optional[Set[str]] = None) -> bool:
+    if not _is_safe_repo_rel_path(rel_path):
+        return True
+    norm = _canon_repo_path(rel_path)
+    low = norm.lower()
+    base = posixpath.basename(low)
+    if extra_protected_norms and (norm in extra_protected_norms or low in extra_protected_norms):
+        return True
+    return (
+        low == "tests"
+        or low.startswith("tests/")
+        or low == "testing"
+        or low.startswith("testing/")
+        or "/tests/" in f"/{low}"
+        or "/testing/" in f"/{low}"
+        or base.startswith("test_")
+        or base.endswith("_test.py")
+        or base in ("conftest.py", "pytest.ini", "tox.ini", "pyproject.toml", "setup.cfg", "setup.py")
+        or low == ".git"
+        or low.startswith(".git/")
+        or low == ".github"
+        or low.startswith(".github/")
+    )
+
 
 class RepoASTSafetyGate:
     """Static AST safety analyzer for repo-patching Python code."""
 
     @staticmethod
     def check(code: str) -> Tuple[bool, str]:
+        ok, reason = HardenedASTGate.check(code, extra_allowed_imports=REPO_ALLOWED_IMPORTS)
+        if not ok:
+            return False, reason
         try:
             tree = ast.parse(code)
         except SyntaxError as e:
@@ -65,37 +139,146 @@ class RepoASTSafetyGate:
                 root = (node.module or "").split(".")[0]
                 if root not in REPO_ALLOWED_IMPORTS:
                     return False, f"Forbidden from-import: {node.module}"
+            elif isinstance(node, ast.Name):
+                if node.id in FORBIDDEN_CALLS or node.id in _REPO_FORBIDDEN_ATTRS or (
+                    node.id.startswith("__") and node.id.endswith("__")
+                ):
+                    return False, f"Forbidden identifier: {node.id}"
             elif isinstance(node, ast.Call):
                 if isinstance(node.func, ast.Name) and node.func.id in FORBIDDEN_CALLS:
                     return False, f"Forbidden call: {node.func.id}()"
-                if isinstance(node.func, ast.Attribute) and node.func.attr.startswith("__"):
-                    return False, f"Forbidden dunder call: {node.func.attr}"
-            elif isinstance(node, ast.Attribute) and node.attr.startswith("__"):
-                return False, f"Forbidden dunder access: {node.attr}"
+                if isinstance(node.func, ast.Attribute) and (
+                    node.func.attr.startswith("__")
+                    or (
+                        node.func.attr in _REPO_FORBIDDEN_ATTRS
+                        and not (
+                            node.func.attr == "compile"
+                            and isinstance(node.func.value, ast.Name)
+                            and node.func.value.id == "re"
+                        )
+                    )
+                ):
+                    return False, f"Forbidden dunder/unsafe call: {node.func.attr}"
+            elif isinstance(node, ast.Attribute) and (
+                node.attr.startswith("__")
+                or (
+                    node.attr in _REPO_FORBIDDEN_ATTRS
+                    and not (
+                        node.attr == "compile"
+                        and isinstance(node.value, ast.Name)
+                        and node.value.id == "re"
+                    )
+                )
+            ):
+                return False, f"Forbidden dunder/unsafe access: {node.attr}"
 
         return True, "safe"
 
 
+def _safe_repo_mod(mod: Any) -> Any:
+    attrs: Dict[str, Any] = {}
+    for k in dir(mod):
+        if k.startswith("_") or k in ("argparse", "typing"):
+            continue
+        if k in _REPO_FORBIDDEN_ATTRS and not (mod is re and k == "compile"):
+            continue
+        val = getattr(mod, k)
+        if isinstance(val, _types.ModuleType):
+            continue
+        attrs[k] = val
+    return _types.SimpleNamespace(**attrs)
+
+
+def _safe_typing_ns() -> Any:
+    return _types.SimpleNamespace(
+        Any=Any,
+        Callable=Callable,
+        Dict=Dict,
+        Iterable=Iterable,
+        List=List,
+        Mapping=Mapping,
+        Optional=Optional,
+        Sequence=Sequence,
+        Set=Set,
+        Tuple=Tuple,
+        Union=Union,
+    )
+
+
+class _SafeImportRewriter(ast.NodeTransformer):
+    """Rewrite whitelisted AST import statements without mutating string literals."""
+
+    def __init__(self, env: Dict[str, Any]) -> None:
+        self.env = env
+
+    def visit_Import(self, node: ast.Import) -> Any:
+        stmts: List[ast.stmt] = []
+        for alias in node.names:
+            root = alias.name.split(".")[0]
+            if root not in self.env:
+                raise ImportError(f"Safe module unavailable in repo sandbox: {alias.name}")
+            target_id = alias.asname or root
+            if alias.asname or target_id != root:
+                stmts.append(
+                    ast.Assign(
+                        targets=[ast.Name(id=target_id, ctx=ast.Store())],
+                        value=ast.Name(id=root, ctx=ast.Load()),
+                    )
+                )
+        return stmts if stmts else ast.Pass()
+
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> Any:
+        root = (node.module or "").split(".")[0]
+        if root not in self.env:
+            if root == "synthesized_repo_skills":
+                return ast.Pass()
+            raise ImportError(f"Safe module unavailable in repo sandbox: {node.module}")
+        mod_obj = self.env[root]
+        stmts: List[ast.stmt] = []
+        for alias in node.names:
+            if alias.name == "*":
+                raise ImportError("Wildcard imports are blocked in repo sandbox.")
+            val = getattr(mod_obj, alias.name, None)
+            if val is None or isinstance(val, _types.ModuleType) or alias.name in _REPO_FORBIDDEN_ATTRS:
+                raise ImportError(f"Unsafe or unknown symbol `{alias.name}` from `{root}`")
+            bind_name = alias.asname or alias.name
+            stmts.append(
+                ast.Assign(
+                    targets=[ast.Name(id=bind_name, ctx=ast.Store())],
+                    value=ast.Attribute(
+                        value=ast.Name(id=root, ctx=ast.Load()),
+                        attr=alias.name,
+                        ctx=ast.Load(),
+                    ),
+                )
+            )
+        return stmts if stmts else ast.Pass()
+
+
 class RepoSandboxRunner:
-    """Executes AST-verified `fix_repo(files)` code in a restricted sandbox."""
+    """Executes AST-verified `fix_repo(files)` code in a restricted namespace."""
 
     @staticmethod
     def _make_env(extra_globals: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         sandbox_builtins = dict(SAFE_BUILTINS)
         sandbox_builtins["__build_class__"] = __build_class__
         sandbox_builtins["object"] = object
+        sandbox_builtins["SyntaxError"] = SyntaxError
         env: Dict[str, Any] = {
             "__name__": "__sleepbrain_repo_sandbox__",
             "__builtins__": sandbox_builtins,
-            "ast": ast,
-            "re": re,
-            "math": math,
-            "datetime": datetime,
-            "copy": copy,
-            "json": json,
+            "ast": _safe_repo_mod(ast),
+            "re": _safe_repo_mod(re),
+            "math": _safe_repo_mod(math),
+            "datetime": _safe_repo_mod(datetime),
+            "copy": _safe_repo_mod(copy),
+            "json": _safe_repo_mod(json),
+            "typing": _safe_typing_ns(),
         }
         if extra_globals:
-            env.update(extra_globals)
+            for k, v in extra_globals.items():
+                if k != "__builtins__":
+                    env[k] = v
         return env
 
     @classmethod
@@ -108,18 +291,16 @@ class RepoSandboxRunner:
         safe, reason = RepoASTSafetyGate.check(code)
         if not safe:
             return False, None, f"RepoASTSafetyGate blocked: {reason}"
-        exec_lines = [
-            ln for ln in code.splitlines()
-            if not ln.strip().startswith("import ") and not ln.strip().startswith("from ")
-        ]
         env = cls._make_env(extra_globals)
         try:
-            exec(compile("\n".join(exec_lines), f"<repo_skill:{fn_name}>", "exec"), env, env)
+            tree = ast.parse(code)
+            rewritten = ast.fix_missing_locations(_SafeImportRewriter(env).visit(tree))
+            exec(compile(rewritten, f"<repo_skill:{fn_name}>", "exec"), env, env)
             fn = env.get(fn_name)
             if not callable(fn):
                 return False, None, f"Function `{fn_name}` not found."
             return True, fn, "ok"
-        except Exception as e:
+        except BaseException as e:
             return False, None, f"CompileError: {type(e).__name__}: {e}"
 
     @classmethod
@@ -136,7 +317,7 @@ class RepoSandboxRunner:
         base_files = files_override if files_override is not None else task.files
         try:
             result = fn(copy.deepcopy(base_files))
-        except Exception as e:
+        except BaseException as e:
             return False, None, f"RuntimeError: {type(e).__name__}: {e}"
 
         if not isinstance(result, dict):
@@ -144,11 +325,34 @@ class RepoSandboxRunner:
         for k, v in result.items():
             if not isinstance(k, str) or not isinstance(v, str):
                 return False, None, "fix_repo output keys and values must all be str."
+            if not _is_safe_repo_rel_path(k):
+                return False, None, f"Blocked unsafe path in fix_repo output: `{k}`"
 
-        # Security guardrail: tests/ and pyproject.toml are immutable!
-        for protected in task.test_paths() + (["pyproject.toml"] if "pyproject.toml" in task.files else []):
-            if result.get(protected) != task.files[protected]:
-                return False, None, f"Blocked: cannot modify or delete protected file `{protected}`."
+        protected_norms = {
+            _canon_repo_path(p)
+            for p in (task.test_paths() + (["pyproject.toml"] if "pyproject.toml" in task.files else []))
+        }
+        protected_norms |= {p.lower() for p in protected_norms}
+
+        canon_base: Dict[str, str] = {}
+        for k, v in base_files.items():
+            if _is_safe_repo_rel_path(k):
+                ck = _canon_repo_path(k)
+                canon_base[ck] = v
+
+        canon_res: Dict[str, str] = {}
+        for k, v in result.items():
+            ck = _canon_repo_path(k)
+            if _is_protected_repo_path(k, protected_norms):
+                if ck not in canon_base or canon_base[ck] != v:
+                    return False, None, f"Blocked: cannot modify or create protected file `{k}`."
+            if ck in canon_res and canon_res[ck] != v:
+                return False, None, f"Blocked duplicate conflicting normalized path `{k}`."
+            canon_res[ck] = v
+
+        for ck, orig_val in canon_base.items():
+            if _is_protected_repo_path(ck, protected_norms) and canon_res.get(ck) != orig_val:
+                return False, None, f"Blocked: cannot modify or delete protected file `{ck}`."
 
         return True, result, "ok"
 

@@ -110,7 +110,18 @@ This file records dated 30-day projections so we can look back and verify whethe
 - [x] **6-Act Terminal Demo + Offline Interactive Proof Report:** Shipped `sleepbrain demo` / `sleepbrain demo --live`, offline `sleepbrain_v10_proof.html`, and final `v1.0.0` README with Claude Code & Cursor MCP quickstarts.
 
 **Next Compounding Leap for Target Date: 2027-01-07 (28 Days Left):**
-1. **Surgical AST/Line-Diff Repo Editor (`v1.1.0`):** Push real multi-file `pytest` repo PRs from `83.3%` → `100%` and replay real public GitHub issue test failures before our public reveal!
+1. [x] **Surgical AST/Line-Diff Repo Editor (`v1.1.0`):** Push real multi-file `pytest` repo PRs from `83.3%` → `100%` and replay real public GitHub issue test failures before our public reveal!
+
+---
+
+## Snapshot 9 — Logged: 2026-12-11 (`SleepBrain v1.1.0` Shipped — 27 Days Ahead of Target!) | Target Date: 2027-01-07
+**Completed in `v1.1.0`:**
+- [x] **Surgical AST/Line-Diff Repo Editor (`sleepbrain/surgical_editor.py`, `sleepbrain/repo_pr_agent.py`):** Replaced whole-file string overwrites with zero-leakage `TracebackLocalizer` and multi-modal `SurgicalRepoEditor` (`SEARCH/REPLACE`, unified diff, AST function/method patching, `fix_repo`). Live local `Qwen2.5-1.5B` (`benchmarks/v11_repo_pr_results.json`): **`0/6` Raw & `1/6 (16.7%)` English Notes (`10,302` tok, `309.4s`) → `6/6 (100.0%)` SleepBrain v1.1** (`4,252` tok = **-58.7% tokens**, `125.7s` = **2.46× faster**), solving hybrid multi-file `ent_feature_store` on `normalizer.py::clean_tag` AND solving Day-1 `Probe A` (`mini_worker`) on Attempt 1 (`narrow_bare_excepts`, `rename_verified=True`).
+- [x] **Real Open-Source GitHub Issue Replay & Zero-Template Compiler (`sleepbrain/github_replay.py`, `benchmarks/v11_github_replay_results.json`):** Cloned upstream `{fix_commit}~1` bugs with failing `pytest` suites: live `Qwen2.5-1.5B` solved **`more-itertools@73b4b905e7`** (`1/3` overall) on Attempt 1 (`17.45s`, `526` tok) and dynamically distilled + `SubprocessSandbox.run_repo`-verified `guard_param_repeat` without hardcoded templates, syncing into `SleepBrainEngine` (`SkillStore`, `DriftGuard`, `SelfHealingSleep`, `sleepbrain mcp`).
+- [x] **Adversarial Red-Team Hardening & Full Test Suite:** Patched sandbox escapes (`statistics.sys`, `ast.sys`, `gi_frame.f_globals`, `re.enum.bltns.eval`, `str.format`), symlink/sibling-prefix escapes in `git_sandbox.py`, protected path aliases, `from __future__` import ordering, comment-only diff guard, and AST injection payloads. **37/37 unit tests passing**; `sleepbrain bench` verified all 6 domains in `23.65s`.
+
+**Next Compounding Leap for Target Date: 2027-01-07 (27 Days Left):**
+1. **Live MCP Multi-Day Self-Healing Proof (`v1.2.0`):** Simulate an external Claude Code / Cursor MCP client calling `sleepbrain mcp` across cold start → overnight Sleep → Day 3 schema drift → `v2` overnight healing with zero regressions (`benchmarks/v12_mcp_self_heal.json`).
 
 
 

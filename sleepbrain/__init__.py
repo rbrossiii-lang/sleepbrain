@@ -83,10 +83,24 @@ from sleepbrain.repo_synthesizer import (
     SynthesizedRepoSkill,
 )
 from sleepbrain.repo_pr_agent import LocalRepoPRLLMAdapter, RepoPRAgent
+from sleepbrain.surgical_editor import (
+    LocalizedTarget,
+    SurgicalPatchResult,
+    SurgicalRepoEditor,
+    TracebackLocalizer,
+)
+from sleepbrain.github_replay import (
+    CURATED_REAL_OSS_ISSUES,
+    CompiledRepoPatchSkill,
+    GitHubIssueReplayHarness,
+    GitHubIssueSpec,
+    GitHubReplayResult,
+    ZeroTemplateASTPatchSynthesizer,
+)
 from sleepbrain.telemetry import CallRecord, CompoundingMetrics, EpochSummary, TrackedLocalQwenAdapter
 from sleepbrain.demo import run_demo
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     "World",
@@ -166,6 +180,16 @@ __all__ = [
     "SynthesizedRepoSkill",
     "LocalRepoPRLLMAdapter",
     "RepoPRAgent",
+    "LocalizedTarget",
+    "SurgicalPatchResult",
+    "SurgicalRepoEditor",
+    "TracebackLocalizer",
+    "CURATED_REAL_OSS_ISSUES",
+    "CompiledRepoPatchSkill",
+    "GitHubIssueReplayHarness",
+    "GitHubIssueSpec",
+    "GitHubReplayResult",
+    "ZeroTemplateASTPatchSynthesizer",
     "CallRecord",
     "CompoundingMetrics",
     "EpochSummary",

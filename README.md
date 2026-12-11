@@ -1,8 +1,8 @@
-# SleepBrain v1.0.0 — Local Self-Healing Auto-Automation Compiler for AI Agents
+# SleepBrain v1.1.0 — Local Self-Healing Auto-Automation Compiler for AI Agents
 
 **Turn repetitive AI agent workflows into verified, `<100ms` local Python tools overnight — with automatic drift quarantine and self-healing when formats or APIs change.**
 
-Most persistent agents in late 2026 "dream" by rewriting **written English notes** — which bloats prompts and silently breaks when schemas or codebases change. **SleepBrain** compiles proven workflows into **AST-verified, subprocess-sandboxed Python tools** exposed via a **5-line Python SDK** or a **zero-dependency local MCP server (`sleepbrain mcp`)**.
+Most persistent agents in late 2026 "dream" by rewriting **written English notes** — which bloats prompts and silently breaks when schemas or codebases change. **SleepBrain** compiles proven workflows and repository bug fixes into **AST-verified, subprocess-sandboxed Python tools** exposed via a **5-line Python SDK** or a **zero-dependency local MCP server (`sleepbrain mcp`)**.
 
 ---
 
@@ -11,11 +11,25 @@ Most persistent agents in late 2026 "dream" by rewriting **written English notes
 pip install -e .
 sleepbrain demo          # ~1.5s 6-act self-healing showdown (no model download needed)
 sleepbrain demo --live   # ~35s live local Qwen2.5-1.5B showdown
+sleepbrain replay        # Inspect curated real open-source GitHub bug specs
 ```
 
 ---
 
-## Live Proof: 4-Baseline Sequential Showdown (`benchmarks/run_v10_proof.py`)
+## Live Proof 1: Surgical Cross-Repo `pytest` PRs & Real GitHub Replay (`benchmarks/v11_*.json`)
+Measured 100% locally on **`Qwen2.5-1.5B-Instruct-Q4_K_M`** (`2-core CPU, $0.00 actual spend`, zero oracle leakage, `TracebackLocalizer` + `SurgicalRepoEditor`):
+
+| System (Same Live `Qwen2.5-1.5B`) | Day-1 `Probe A` | Unseen Tier 2 | Tier 3 Enterprise | Overall Pass | Total Tokens | Total Time |
+|---|---:|---:|---:|---:|---:|---:|
+| **AI Alone (Surgical)** | — | `0/3` (`0%`) | `0/3` (`0%`) | `0/6` (`0.0%`) | `8,833` | `236.9s` |
+| **Written Notes (Surgical)** | — | `1/3` (`33%`) | `0/3` (`0%`) | `1/6` (`16.7%`) | `10,302` (`+16.6%` bloat) | `309.4s` |
+| **SleepBrain v1.1 (Surgical)** | **`1/1` (`mini_worker`, Try #1)** | **`3/3` (`100%`)** | **`3/3` (`100%`)** | **`6/6` (`100.0%`)** | **`4,252` (`-58.7%` vs Notes)** | **`125.7s` (`2.46×` faster)** |
+
+* **Zero-Template Real Open-Source GitHub Replay (`benchmarks/v11_github_replay_results.json`):** Cloned historical `{fix_commit}~1` bugs with failing upstream `pytest` suites overlaid strictly from `{fix_commit}` test files: live `Qwen2.5-1.5B` solved **`more-itertools@73b4b905e7`** (`1/3` overall) on Attempt 1 in `17.45s` (`526` tokens) and dynamically synthesized + `SubprocessSandbox.run_repo`-verified `guard_param_repeat` without hardcoded templates.
+
+---
+
+## Live Proof 2: 4-Baseline Sequential Drift Showdown (`benchmarks/run_v10_proof.py`)
 Measured 100% locally on **`Qwen2.5-1.5B-Instruct-Q4_K_M`** (`2-core CPU, 7.8GB RAM, $0.00 actual spend`, zero oracle leakage, `epoch1_shared_cold_start: true` with verified Day-1 traces shared identically across all 3 memory-enabled baselines):
 
 | System (Same Live `Qwen2.5-1.5B`) | Day 1: Cold Start | Day 2: Unseen Schemas | Day 3: Format Drift | Day 3B: Post-Heal | Overall Pass | Total Tokens (vs Raw) | Avg ms / Task |
@@ -71,9 +85,11 @@ claude mcp add sleepbrain -- sleepbrain mcp --workspace .sleepbrain
 
 ## Full Reproducibility
 ```bash
-python3 -m unittest discover -s tests -v              # 29/29 unit + sandbox + MCP + pytest tests
-sleepbrain bench                                      # 5-domain benchmark suite
+python3 -m unittest discover -s tests -v              # 37/37 unit, sandbox, Red-Team, MCP & pytest tests
+sleepbrain bench                                      # 6-domain deterministic benchmark suite
 sleepbrain demo --live                                # 6-act live local Qwen2.5-1.5B showdown
+PYTHONPATH=. python3 benchmarks/run_v11_surgical_and_github.py  # Live Qwen2.5-1.5B v1.1 surgical & OSS replay
 PYTHONPATH=. python3 benchmarks/run_v10_proof.py      # Full 4-baseline live sequential proof (~7 min on 2-core CPU)
 python3 benchmarks/build_v10_report.py                # Rebuilds offline sleepbrain_v10_proof.html
 ```
+

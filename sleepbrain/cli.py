@@ -179,6 +179,23 @@ def cmd_bench():
     t13_pr_out = pr_lib.runtime_namespace()["harden_python_repo"](t13_pr.files)
     v10_ok = repo_ast_blocked and t13_pr.run_pytest(t13_pr_out)["passed"]
 
+    # Domain 6: v1.1 Surgical AST/Diff Editor & Zero-Template OSS Patch Synthesis
+    from sleepbrain.github_replay import ZeroTemplateASTPatchSynthesizer
+    from sleepbrain.surgical_editor import SurgicalRepoEditor
+
+    t14_pr = pr_tasks[13]  # ent_feature_store (4 AST bugs + 1 novel clean_tag bug)
+    t14_step1 = pr_lib.runtime_namespace()["harden_python_repo"](t14_pr.files)
+    t14_step2 = SurgicalRepoEditor.apply(
+        t14_step1,
+        "```python\n# FILE: src/ent_feature_store/normalizer.py\ndef clean_tag(raw):\n    return raw.strip().lower()\n```",
+        task=t14_pr,
+    )
+    v11_surgical_ok = bool(t14_step2.ok and t14_pr.run_pytest(t14_step2.patched_files)["passed"])
+    t4_pr = pr_tasks[3]  # mini_worker (bare except)
+    _, t4_after, _ = RepoSandboxRunner.run_fix_code(DAY1_WAKE_PATCHES[t4_pr.task_id], t4_pr)
+    v11_dyn = ZeroTemplateASTPatchSynthesizer.compile_and_verify(t4_pr, t4_after, verify_rename_transfer=True)
+    v11_ok = v11_surgical_ok and len(v11_dyn) >= 1 and all(s.rename_verified for s in v11_dyn)
+
     for row in (r_data, r_ops, r_repo):
         print(
             f"{row['name']:26s} | Raw/Notes: {row['raw_pct']:5.1f}% -> "
@@ -196,6 +213,11 @@ def cmd_bench():
         f"Skills: {len(pr_lib.order)} (Depth {pr_lib.max_depth()}) | "
         f"Rename Safe: {all(s.rename_verified for s in pr_lib.skills.values())} | "
         f"Unseen 5-Mod pytest: {v10_ok}"
+    )
+    print(
+        f"{'Surgical + Zero-Tmpl AST':26s} | Live SubprocessSandbox | "
+        f"Hybrid 5-Mod Pass: {v11_surgical_ok} | "
+        f"Dyn Rules: {len(v11_dyn)} (Rename Safe: {v11_ok})"
     )
     print("=" * 78)
     print(f"Verified on-disk Python compilation: {py_ok} | Completed in {time.time() - t0:.2f}s")
@@ -218,8 +240,66 @@ def cmd_skills(workspace: str):
     sb.close()
 
 
+def cmd_replay(
+    repo: str | None,
+    commit: str | None,
+    test_file: str | None,
+    selector: str | None,
+    title: str,
+    model_path: str,
+    workspace: str,
+    curated: bool,
+):
+    from sleepbrain.github_replay import (
+        CURATED_REAL_OSS_ISSUES,
+        GitHubIssueReplayHarness,
+        GitHubIssueSpec,
+        ZeroTemplateASTPatchSynthesizer,
+    )
+    from sleepbrain.repo_pr_agent import LocalRepoPRLLMAdapter
+    from sleepbrain.sdk import SleepBrainEngine
+
+    llm = LocalRepoPRLLMAdapter(model_path=model_path, n_ctx=2048, n_threads=2, max_tokens=240)
+    harness = GitHubIssueReplayHarness(cache_dir="/tmp/sb_gh_cache")
+    if curated or not (repo and commit and test_file and selector):
+        specs = list(CURATED_REAL_OSS_ISSUES[:3])
+    else:
+        specs = [
+            GitHubIssueSpec(
+                issue_id=f"{repo.replace('/', '__')}__{commit[:10]}",
+                repo=repo,
+                fix_commit=commit,
+                test_files=(test_file,),
+                test_selector=selector,
+                title=title or f"{repo}@{commit[:10]}",
+                description=title or f"Fix failing test {selector} in {repo}.",
+            )
+        ]
+
+    eng = SleepBrainEngine(workspace_dir=workspace)
+    try:
+        for spec in specs:
+            res = harness.replay_issue(spec, llm, max_attempts=2)
+            rules = []
+            if res.passed and res.before_files and res.after_files:
+                rules = ZeroTemplateASTPatchSynthesizer.distill_from_diff(
+                    res.before_files,
+                    res.after_files,
+                    origin_repo=spec.repo,
+                )
+            print(
+                f"[{('PASS' if res.passed else 'FAIL')}] {spec.issue_id} | "
+                f"baseline_failed={res.baseline_failed} | attempts={res.attempts} | "
+                f"modes={res.patch_modes} | rules={[r.name for r in rules]} ({res.elapsed_s}s)"
+            )
+            if res.git_diff:
+                print(res.git_diff[:500])
+    finally:
+        eng.close()
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="sleepbrain", description="SleepBrain v1.0 — Local Self-Healing Auto-Automation Compiler")
+    parser = argparse.ArgumentParser(prog="sleepbrain", description="SleepBrain v1.1 — Local Self-Healing Auto-Automation Compiler")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("bench", help="Run the cross-domain Code-Compiling Sleep benchmark suite")
     p_mcp = sub.add_parser("mcp", help="Start the zero-dependency local MCP server on stdio")
@@ -230,6 +310,15 @@ def main(argv=None):
     p_demo.add_argument("--live", action="store_true", help="Use live local Qwen2.5-1.5B-Instruct GGUF")
     p_demo.add_argument("--model", default="models/qwen2.5-1.5b-instruct-q4_k_m.gguf", help="Path to local GGUF model")
     p_demo.add_argument("--workspace", default=None, help="Optional workspace dir (uses temp dir by default)")
+    p_rep = sub.add_parser("replay", help="Replay a real public GitHub bug-fix commit with failing pytest")
+    p_rep.add_argument("--curated", action="store_true", help="Replay curated real OSS Python issues")
+    p_rep.add_argument("--repo", default=None, help="GitHub owner/repo (e.g. more-itertools/more-itertools)")
+    p_rep.add_argument("--commit", default=None, help="Historical fix commit SHA")
+    p_rep.add_argument("--test-file", default=None, help="Test file path from fix commit")
+    p_rep.add_argument("--selector", default=None, help="Pytest selector/nodeid")
+    p_rep.add_argument("--title", default="", help="Optional issue title/description")
+    p_rep.add_argument("--model", default="models/qwen2.5-1.5b-instruct-q4_k_m.gguf", help="Path to local GGUF model")
+    p_rep.add_argument("--workspace", default=".sleepbrain", help="Workspace directory for SQLite skill store")
     args = parser.parse_args(argv)
     if args.command == "bench":
         cmd_bench()
@@ -240,6 +329,17 @@ def main(argv=None):
     elif args.command == "demo":
         from sleepbrain.demo import run_demo
         run_demo(live=args.live, model_path=args.model, workspace=args.workspace)
+    elif args.command == "replay":
+        cmd_replay(
+            repo=args.repo,
+            commit=args.commit,
+            test_file=args.test_file,
+            selector=args.selector,
+            title=args.title,
+            model_path=args.model,
+            workspace=args.workspace,
+            curated=args.curated,
+        )
     else:
         parser.print_help()
         return 1

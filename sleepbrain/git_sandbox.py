@@ -49,10 +49,17 @@ class GitRepoWorkspace:
             subprocess.run(["git", "commit", "-q", "-m", "initial"], cwd=self.repo_dir, check=True)
 
     def _safe_path(self, rel_path: str) -> str:
-        full = os.path.abspath(os.path.join(self.repo_dir, rel_path))
-        if not full.startswith(os.path.abspath(self.repo_dir)):
+        if not rel_path or "\x00" in rel_path or os.path.isabs(rel_path):
             raise ValueError(f"Path traversal blocked: {rel_path}")
-        return full
+        root_real = os.path.realpath(self.repo_dir)
+        joined = os.path.abspath(os.path.join(root_real, rel_path))
+        if os.path.commonpath([root_real, joined]) != root_real:
+            raise ValueError(f"Path traversal blocked: {rel_path}")
+        # Also verify resolved realpath of parent/target does not escape via symlinks
+        target_real = os.path.realpath(joined)
+        if os.path.commonpath([root_real, target_real]) != root_real:
+            raise ValueError(f"Symlink path escape blocked: {rel_path}")
+        return joined
 
     def list_files(self) -> List[str]:
         out = []

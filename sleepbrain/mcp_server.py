@@ -154,9 +154,9 @@ class SleepBrainMCPServer:
             }
         elif name.startswith("skill:"):
             skill_name = name[len("skill:"):]
-            rows = args.get("rows", [])
+            payload_arg = args["files"] if "files" in args else args.get("rows", [])
             kw = args.get("kwargs") or {}
-            ok, val, msg = self.engine.call_skill(skill_name, rows, **kw)
+            ok, val, msg = self.engine.call_skill(skill_name, payload_arg, **kw)
             payload = {"ok": ok, "value": val, "message": msg}
         else:
             raise ValueError(f"Unknown tool: {name}")

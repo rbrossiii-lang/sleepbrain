@@ -83,13 +83,22 @@ class DriftGuard:
         if skill.status != "active":
             return False, None, f"Skill `{name}` is {skill.status} (fallback to AI)"
 
-        res = SubprocessSandbox.run(
-            code=skill.source_code,
-            fn_name=skill.name,
-            args=args,
-            kwargs=kwargs or {},
-            timeout_s=self.timeout_s,
-        )
+        if skill.signature.startswith(f"{skill.name}(files") and args and isinstance(args[0], dict):
+            res = SubprocessSandbox.run_repo(
+                code=skill.source_code,
+                fn_name=skill.name,
+                files=args[0],
+                kwargs=kwargs or {},
+                timeout_s=self.timeout_s,
+            )
+        else:
+            res = SubprocessSandbox.run(
+                code=skill.source_code,
+                fn_name=skill.name,
+                args=args,
+                kwargs=kwargs or {},
+                timeout_s=self.timeout_s,
+            )
 
         drift_reason = None
         if not res.ok:
@@ -164,19 +173,44 @@ class SelfHealingSleep:
                 continue
 
             # Re-synthesize candidate v2 WITHOUT persisting until regression passes!
-            sample_in = ev.input_args[0] if ev.input_args and isinstance(ev.input_args[0], list) else []
-            healed_rec, status = self.synthesizer.synthesize(
-                task_description=old_skill.docstring,
-                wake_code=ev.healed_wake_code,
-                sample_input=sample_in,
-                golden_output=ev.expected_output,
-                skill_name=old_skill.name,
-                day=day,
-                persist=False,
-            )
-            if healed_rec is None:
-                remaining_queue.append(ev)
-                continue
+            is_repo_skill = old_skill.signature.startswith(f"{old_skill.name}(files")
+            if is_repo_skill and f"def {old_skill.name}(files" in ev.healed_wake_code:
+                sample_files = ev.input_args[0] if ev.input_args and isinstance(ev.input_args[0], dict) else {}
+                chk = SubprocessSandbox.run_repo(
+                    code=ev.healed_wake_code,
+                    fn_name=old_skill.name,
+                    files=sample_files,
+                    timeout_s=self.guard.timeout_s,
+                )
+                if not chk.ok or chk.value != ev.expected_output:
+                    remaining_queue.append(ev)
+                    continue
+                healed_rec = SkillRecord(
+                    name=old_skill.name,
+                    signature=old_skill.signature,
+                    docstring=old_skill.docstring,
+                    source_code=ev.healed_wake_code,
+                    input_schema_keys=old_skill.input_schema_keys,
+                    evidence=list(old_skill.evidence),
+                    version=old_skill.version,
+                    status="quarantined",
+                    created_day=old_skill.created_day,
+                    last_used_day=day,
+                )
+            else:
+                sample_in = ev.input_args[0] if ev.input_args and isinstance(ev.input_args[0], list) else []
+                healed_rec, status = self.synthesizer.synthesize(
+                    task_description=old_skill.docstring,
+                    wake_code=ev.healed_wake_code,
+                    sample_input=sample_in,
+                    golden_output=ev.expected_output,
+                    skill_name=old_skill.name,
+                    day=day,
+                    persist=False,
+                )
+                if healed_rec is None:
+                    remaining_queue.append(ev)
+                    continue
 
             # Extract old & new default kwargs via AST so cross-schema Day-1 replay binds old field names cleanly!
             def _default_kwargs(src: str, fname: str) -> Dict[str, Any]:
@@ -207,12 +241,20 @@ class SelfHealingSleep:
                 for k, v in old_defaults.items():
                     if k in new_defaults and k not in replay_kwargs and new_defaults[k] != v:
                         replay_kwargs[k] = v
-                r = SubprocessSandbox.run(
-                    code=healed_rec.source_code,
-                    fn_name=healed_rec.name,
-                    args=tuple(prior.input_args),
-                    kwargs=replay_kwargs,
-                )
+                if is_repo_skill and prior.input_args and isinstance(prior.input_args[0], dict):
+                    r = SubprocessSandbox.run_repo(
+                        code=healed_rec.source_code,
+                        fn_name=healed_rec.name,
+                        files=prior.input_args[0],
+                        kwargs=replay_kwargs,
+                    )
+                else:
+                    r = SubprocessSandbox.run(
+                        code=healed_rec.source_code,
+                        fn_name=healed_rec.name,
+                        args=tuple(prior.input_args),
+                        kwargs=replay_kwargs,
+                    )
                 if not r.ok or r.value != prior.expected_output:
                     all_prior_ok = False
                     break

@@ -1,0 +1,74 @@
+{
+  "version": "1.1.0",
+  "model": "Qwen2.5-1.5B-Instruct-Q4_K_M",
+  "issues_tested": 3,
+  "issues_passed": 1,
+  "results": [
+    {
+      "issue_id": "more_itertools__e5e076557a",
+      "repo": "more-itertools/more-itertools",
+      "fix_commit": "e5e076557a",
+      "baseline_failed": true,
+      "passed": false,
+      "attempts": 2,
+      "patch_modes": [
+        "ast_function",
+        "ast_function"
+      ],
+      "touched_files": [],
+      "prompt_tokens": 2277,
+      "completion_tokens": 480,
+      "elapsed_s": 111.33,
+      "synthesized_ast_rules": [],
+      "git_diff_preview": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex 2c20d25..ace3847 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -3518,24 +3518,6 @@ def replace(iterable, pred, substitutes, count=None, window_size=1):\n         # Near the end of the iterable, pred will receive fewer arguments.\n         args = tuple(x for x in w if x is not _marker)\n \n-        # If the current window matches our predicate (and we haven't hit\n-        # our maximum number of replacements), splice in the substitutes\n-        # and then consume the following windows that overlap with this one",
+      "error": "tests/test_more.py:4349: in test_empty_iterable_window_size\n    actual = list(\nE   TypeError: 'NoneType' object is not iterable\n_________ ReplaceTests.test_empty_iterable_window_size (window_size=2) _________\ntests/test_more.py:4349: in test_empty_iterable_window_size\n    actual = list(\nE   TypeErro"
+    },
+    {
+      "issue_id": "more_itertools__73b4b905e7",
+      "repo": "more-itertools/more-itertools",
+      "fix_commit": "73b4b905e7",
+      "baseline_failed": true,
+      "passed": true,
+      "attempts": 1,
+      "patch_modes": [
+        "ast_function"
+      ],
+      "touched_files": [
+        "more_itertools/recipes.py"
+      ],
+      "prompt_tokens": 452,
+      "completion_tokens": 74,
+      "elapsed_s": 17.45,
+      "synthesized_ast_rules": [
+        {
+          "name": "guard_param_repeat",
+          "rule_kind": "entry_guard",
+          "signature": "guard_param_repeat(files, param_name='repeat', guard_src=\"if repeat < 0:\\n    raise ValueError('repeat argument cannot be negative')\")",
+          "sha256": "f2c729bb7cf24245",
+          "pytest_verified": true
+        }
+      ],
+      "git_diff_preview": "diff --git a/more_itertools/recipes.py b/more_itertools/recipes.py\nindex 7c458d3..d166d7d 100644\n--- a/more_itertools/recipes.py\n+++ b/more_itertools/recipes.py\n@@ -586,21 +586,9 @@ def first_true(iterable, default=None, pred=None):\n \n \n def random_product(*iterables, repeat=1):\n-    \"\"\"Draw an item at random from each of the input iterables.\n-\n-        >>> random_product('abc', range(4), 'XYZ')  # doctest:+SKIP\n-        ('c', 3, 'Z')\n-\n-    If *repeat* is provided as a keyword argument, that many items will be\n-    drawn from each iterable.\n-\n-        >>> random_product('abcd', range(4), repe",
+      "error": ""
+    },
+    {
+      "issue_id": "pluggy__4d6b10d28b",
+      "repo": "pytest-dev/pluggy",
+      "fix_commit": "4d6b10d28b",
+      "baseline_failed": true,
+      "passed": false,
+      "attempts": 2,
+      "patch_modes": [
+        "ast_function",
+        "ast_function"
+      ],
+      "touched_files": [],
+      "prompt_tokens": 2735,
+      "completion_tokens": 471,
+      "elapsed_s": 86.66,
+      "synthesized_ast_rules": [],
+      "git_diff_preview": "",
+      "error": "SyntaxError in patch snippet: unexpected indent (<unknown>, line 2)"
+    }
+  ]
+}

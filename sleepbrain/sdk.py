@@ -142,14 +142,24 @@ class SleepBrainEngine:
         """Export all active compiled skills as OpenAI, Anthropic, or MCP tool schemas."""
         schemas = []
         for sk in self.store.list_skills(status="active"):
-            input_schema = {
-                "type": "object",
-                "properties": {
-                    "rows": {"type": "array", "description": "List of input row dicts (or a single dict)."},
-                    "kwargs": {"type": "object", "description": f"Optional keyword parameters matching `{sk.signature}`."},
-                },
-                "required": ["rows"],
-            }
+            if sk.signature.startswith(f"{sk.name}(files"):
+                input_schema = {
+                    "type": "object",
+                    "properties": {
+                        "files": {"type": "object", "description": "Dict mapping relative file paths to source strings."},
+                        "kwargs": {"type": "object", "description": f"Optional keyword parameters matching `{sk.signature}`."},
+                    },
+                    "required": ["files"],
+                }
+            else:
+                input_schema = {
+                    "type": "object",
+                    "properties": {
+                        "rows": {"type": "array", "description": "List of input row dicts (or a single dict)."},
+                        "kwargs": {"type": "object", "description": f"Optional keyword parameters matching `{sk.signature}`."},
+                    },
+                    "required": ["rows"],
+                }
             if fmt == "openai":
                 schemas.append({
                     "type": "function",
