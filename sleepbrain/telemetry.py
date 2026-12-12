@@ -221,8 +221,10 @@ class CompoundingMetrics:
                     (tot["prompt_tokens"] / 1_000_000.0) * rates["input"]
                     + (tot["completion_tokens"] / 1_000_000.0) * rates["output"]
                 )
-                # Steady-state projection per 1,000 repeat tasks based on Epoch 2+ avg tokens
-                ep2 = bsum["epochs"].get("epoch2", {})
+                # Steady-state projection per 1,000 repeat tasks based on Epoch 2 / Day 2 avg tokens
+                epochs_dict = bsum["epochs"]
+                ep_keys = list(epochs_dict.keys())
+                ep2 = epochs_dict.get("epoch2") or epochs_dict.get("day2") or (epochs_dict[ep_keys[1]] if len(ep_keys) > 1 else {})
                 ep2_n = max(1, ep2.get("tasks_total", 1))
                 ep2_in_per_task = ep2.get("prompt_tokens", 0) / ep2_n
                 ep2_out_per_task = ep2.get("completion_tokens", 0) / ep2_n

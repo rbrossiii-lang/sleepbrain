@@ -1,6 +1,6 @@
 Metadata-Version: 2.4
 Name: sleepbrain
-Version: 1.1.0
+Version: 1.2.0
 Summary: Persistent self-compiling AI agent engine: Verify-First + Executable Code-Compiling Sleep
 Requires-Python: >=3.9
 Description-Content-Type: text/markdown
@@ -11,7 +11,7 @@ Provides-Extra: minigrid
 Requires-Dist: minigrid; extra == "minigrid"
 Requires-Dist: gymnasium; extra == "minigrid"
 
-# SleepBrain v1.1.0 — Local Self-Healing Auto-Automation Compiler for AI Agents
+# SleepBrain v1.2.0 — Local Self-Healing Auto-Automation Compiler for AI Agents
 
 **Turn repetitive AI agent workflows into verified, `<100ms` local Python tools overnight — with automatic drift quarantine and self-healing when formats or APIs change.**
 
@@ -23,13 +23,30 @@ Most persistent agents in late 2026 "dream" by rewriting **written English notes
 ```bash
 pip install -e .
 sleepbrain demo          # ~1.5s 6-act self-healing showdown (no model download needed)
-sleepbrain demo --live   # ~35s live local Qwen2.5-1.5B showdown
+sleepbrain demo --live   # ~15s live local Qwen2.5-1.5B showdown
+sleepbrain bench         # ~26s 7-domain reproducible benchmark incl. live OS stdio MCP self-heal
+sleepbrain mcp           # Start zero-dep JSON-RPC 2.0 MCP server on stdio
+sleepbrain sleep         # Run overnight Sleep compilation, healing & pruning on .sleepbrain
 sleepbrain replay        # Inspect curated real open-source GitHub bug specs
 ```
 
 ---
 
-## Live Proof 1: Surgical Cross-Repo `pytest` PRs & Real GitHub Replay (`benchmarks/v11_*.json`)
+## Live Proof 1: Real External Agent Over `sleepbrain mcp` Stdio (`benchmarks/v12_mcp_self_heal.json`)
+Measured 100% locally across **6 restarted OS `stdio` subprocesses** (`MCPStdioClient` → `sleepbrain mcp`) using **`Qwen2.5-1.5B-Instruct-Q4_K_M`** (`2-core CPU, 7.8GB RAM, $0.00 actual local spend`, zero oracle leakage, `day1_shared_cold_start: true` with verified Day-1 traces recorded via `sleepbrain_record_trace`):
+
+| Baseline (`Qwen2.5-1.5B` Live) | Day 2: Unseen Transfer | Day 4: Post-Drift Recovery | Overall Pass | Total Tokens (vs Raw) | Avg Skill RTT (`0` Tok) | Modeled Steady-State Cloud (1k Tasks)* |
+|---|---:|---:|---:|---:|---:|---:|
+| **Raw AI (`raw_agent`)** | `1/4` (`25%`) | `0/4` (`0%`) | `1/16` (`6.2%`) | `4,249` | `12,813.6 ms` | `$1.405` (GPT-4o) / `$1.991` (Sonnet 3.5) |
+| **Frozen MCP (`frozen_mcp`)** | `4/4` (`100%`) | `0/4` (**0% shattered!**) | `4/16` (`25.0%`) | `1,068` (`-74.9%`) | — | — |
+| **SleepBrain v1.2 (`sleepbrain_mcp`)** | **`4/4` (`100%`)** | **`4/4` (`100%` self-healed `v2`!)** | **`8/16` (`50.0%`)** | **`2,286` (`-46.2%`)** | **`89.21 ms`** (`100.96 ms` max) | **`$0.00` (local & modeled steady-state)** |
+
+* **Persistent Cross-Restart Self-Healing:** Night 1 compiles 4 `skill:<name>` tools over `stdio`; Day 3 schema/format drift triggers both declarative JSON `output_contract` quarantines (`3/3`) and client `sleepbrain_report_drift` quarantine (`1/1`); Night 3 `SelfHealingSleep` promotes all `4/4` to `v2` with **0 regressions** (emitting `notifications/tools/list_changed`); Day 4 executes `4/4 (100%)` in `<101ms` with **`0` LLM tokens** and exact lifetime telemetry preserved in SQLite WAL.
+* *Modeled cloud cost disclaimer:* All runs executed 100% locally at `$0.00` spend; the right-most column applies public list token rates strictly to our exact measured Day 2 / Day 4 steady-state token counts.
+
+---
+
+## Live Proof 2: Surgical Cross-Repo `pytest` PRs & Real GitHub Replay (`benchmarks/v11_*.json`)
 Measured 100% locally on **`Qwen2.5-1.5B-Instruct-Q4_K_M`** (`2-core CPU, $0.00 actual spend`, zero oracle leakage, `TracebackLocalizer` + `SurgicalRepoEditor`):
 
 | System (Same Live `Qwen2.5-1.5B`) | Day-1 `Probe A` | Unseen Tier 2 | Tier 3 Enterprise | Overall Pass | Total Tokens | Total Time |
@@ -42,7 +59,7 @@ Measured 100% locally on **`Qwen2.5-1.5B-Instruct-Q4_K_M`** (`2-core CPU, $0.00 
 
 ---
 
-## Live Proof 2: 4-Baseline Sequential Drift Showdown (`benchmarks/run_v10_proof.py`)
+## Live Proof 3: 4-Baseline Sequential Drift Showdown (`benchmarks/run_v10_proof.py`)
 Measured 100% locally on **`Qwen2.5-1.5B-Instruct-Q4_K_M`** (`2-core CPU, 7.8GB RAM, $0.00 actual spend`, zero oracle leakage, `epoch1_shared_cold_start: true` with verified Day-1 traces shared identically across all 3 memory-enabled baselines):
 
 | System (Same Live `Qwen2.5-1.5B`) | Day 1: Cold Start | Day 2: Unseen Schemas | Day 3: Format Drift | Day 3B: Post-Heal | Overall Pass | Total Tokens (vs Raw) | Avg ms / Task |
@@ -90,19 +107,19 @@ claude mcp add sleepbrain -- sleepbrain mcp --workspace .sleepbrain
 }
 ```
 
-- **Core Tools:** `sleepbrain_record_trace`, `sleepbrain_retrieve_skills`, `sleepbrain_dream_now`, `sleepbrain_morning_diff`
-- **Dynamic Compiled Tools:** Every verified Sleep-compiled Python function automatically registers in `tools/list` as `skill:<name>`!
-- **Resources:** `sleepbrain://compiled_skills.py`, `sleepbrain://morning_diff`
+- **Core Tools:** `sleepbrain_record_trace` (supports declarative `output_contract`), `sleepbrain_retrieve_skills`, `sleepbrain_report_drift`, `sleepbrain_attach_drift_fix`, `sleepbrain_dream_now`, `sleepbrain_morning_diff`
+- **Dynamic Compiled Tools:** Every verified Sleep-compiled Python function automatically registers in `tools/list` as `skill:<name>` (with lifted parameter schemas + `notifications/tools/list_changed` push alerts on compile/quarantine/heal!)
+- **Resources:** `sleepbrain://compiled_skills.py`, `sleepbrain://morning_diff`, `sleepbrain://skill_store/stats`
 
 ---
 
 ## Full Reproducibility
 ```bash
-python3 -m unittest discover -s tests -v              # 37/37 unit, sandbox, Red-Team, MCP & pytest tests
-sleepbrain bench                                      # 6-domain deterministic benchmark suite
-sleepbrain demo --live                                # 6-act live local Qwen2.5-1.5B showdown
-PYTHONPATH=. python3 benchmarks/run_v11_surgical_and_github.py  # Live Qwen2.5-1.5B v1.1 surgical & OSS replay
-PYTHONPATH=. python3 benchmarks/run_v10_proof.py      # Full 4-baseline live sequential proof (~7 min on 2-core CPU)
-python3 benchmarks/build_v10_report.py                # Rebuilds offline sleepbrain_v10_proof.html
+python3 -m unittest discover -s tests -v                         # 43/43 unit, sandbox, Red-Team, MCP & pytest tests
+sleepbrain bench                                                 # 7-domain deterministic benchmark suite (~26s)
+sleepbrain demo --live                                           # 6-act live local Qwen2.5-1.5B showdown
+PYTHONPATH=. python3 benchmarks/run_v12_mcp_self_heal.py         # Live Qwen2.5-1.5B 6-process OS stdio MCP self-heal proof
+PYTHONPATH=. python3 benchmarks/run_v11_surgical_and_github.py   # Live Qwen2.5-1.5B v1.1 surgical & OSS replay
+PYTHONPATH=. python3 benchmarks/run_v10_proof.py                 # Full 4-baseline live sequential proof (~7 min on 2-core CPU)
+python3 benchmarks/build_v10_report.py                           # Rebuilds offline sleepbrain_v10_proof.html
 ```
-

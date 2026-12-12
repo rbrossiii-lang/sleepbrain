@@ -121,11 +121,16 @@ This file records dated 30-day projections so we can look back and verify whethe
 - [x] **Adversarial Red-Team Hardening & Full Test Suite:** Patched sandbox escapes (`statistics.sys`, `ast.sys`, `gi_frame.f_globals`, `re.enum.bltns.eval`, `str.format`), symlink/sibling-prefix escapes in `git_sandbox.py`, protected path aliases, `from __future__` import ordering, comment-only diff guard, and AST injection payloads. **37/37 unit tests passing**; `sleepbrain bench` verified all 6 domains in `23.65s`.
 
 **Next Compounding Leap for Target Date: 2027-01-07 (27 Days Left):**
-1. **Live MCP Multi-Day Self-Healing Proof (`v1.2.0`):** Simulate an external Claude Code / Cursor MCP client calling `sleepbrain mcp` across cold start → overnight Sleep → Day 3 schema drift → `v2` overnight healing with zero regressions (`benchmarks/v12_mcp_self_heal.json`).
+1. [x] **Live MCP Multi-Day Self-Healing Proof (`v1.2.0`):** Simulate an external Claude Code / Cursor MCP client calling `sleepbrain mcp` across cold start → overnight Sleep → Day 3 schema drift → `v2` overnight healing with zero regressions (`benchmarks/v12_mcp_self_heal.json`).
 
+---
 
+## Snapshot 10 — Logged: 2026-12-12 (`SleepBrain v1.2.0` Shipped — 26 Days Ahead of Target!) | Target Date: 2027-01-07
+**Completed in `v1.2.0`:**
+- [x] **Persisted Cross-Restart MCP Brain & Declarative Contracts (`sleepbrain/contracts.py`, `sleepbrain/skill_store.py`, `sleepbrain/mcp_server.py`, `sleepbrain/healer.py`, `sleepbrain/cli.py`):** Persisted `pending_traces`, `drift_events`, `morning_diffs`, and `engine_state` in SQLite WAL so every `sleepbrain mcp` process restart seamlessly picks up Day-1 work, quarantined drift queues, and cumulative telemetry. Added zero-`eval` declarative JSON postcondition contracts (`non_empty`, `same_length`, `has_keys`, `field_type`, ReDoS-guarded `regex`/`forbid_regex`, `number_range`, `preserve_other_keys`), 6 core MCP tools (adding `sleepbrain_report_drift` and `sleepbrain_attach_drift_fix`), push `notifications/tools/list_changed`, 3 readable MCP resources, lifted-kwarg schema export, and `sleepbrain sleep` CLI.
+- [x] **Live 6-Process OS `stdio` MCP Harness Proof (`sleepbrain/mcp_client.py`, `benchmarks/run_v12_mcp_self_heal.py`, `benchmarks/v12_mcp_self_heal.json`):** Simulated a real external agent talking to 6 restarted `sleepbrain mcp` OS subprocesses using live local `Qwen2.5-1.5B-Instruct-Q4_K_M` (`$0.00` spend, zero oracle leakage, `259.98s` on 2-core CPU): **Raw AI `1/16 (6.2%)` (`4,249` tok, `12,813.6 ms/task`)** | **Frozen MCP `4/16 (25.0%, 0/4 Day 4)`** → **`SleepBrain v1.2 MCP` `8/16 (50.0%)` (`4/4` `100%` Day 2 + `4/4` `100%` Day 4 at `89.21ms` avg / `100.96ms` max stdio RTT & `0` LLM tokens, `4/4` Night-3 self-heals to `v2` with 0 regressions, `2,286` tok = `-46.2%`, `2.05×` faster, `$0.00` steady-state modeled cloud API cost vs modeled `$1.405/1k` GPT-4o)**.
+- [x] **10 Adversarial Red-Team Skeptic Hardening Fixes & Full Suite:** Blocked `typing.get_type_hints` & `match object(__traceback__=...)` & `str.format` aliasing sandbox escapes, removed `object` builtin in `repo_mode`, replaced fragile signature detection with explicit `is_repo` persistence, eliminated ReDoS contracts, bounded `serve_stdio` against 10MB+ OOM DoS, fixed `MCPStdioClient` stderr >64KB deadlock & timeout clamping, fixed multi-gen `v1→v2→v3` cross-schema evidence replay, prevented semantic-drift win double-counting on `report_drift`, and hardened MCP input validation (`rows=null`, `top_k<=0`). **43/43 unit tests passing**; 7-domain `sleepbrain bench` verified in `26.14s`.
 
-
-
-
+**Next Compounding Leap for Target Date: 2027-01-07 (26 Days Left):**
+1. **Multi-Step Composite Skill Chaining & Autonomous Cost-Router (`v1.3.0`):** Detect recurring multi-tool pipelines (`skill_A → skill_B → skill_C`), fuse them into single verified composite Python tools during Sleep, and route repeat vs novel work to drive `60–80%+` real token reduction across multi-day agent sessions.
 

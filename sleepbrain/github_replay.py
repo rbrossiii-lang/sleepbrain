@@ -1292,6 +1292,7 @@ class ZeroTemplateASTPatchSynthesizer:
                     status="active",
                     created_day=day,
                     last_used_day=day,
+                    is_repo=True,
                 )
                 engine.store.upsert(rec)
 

@@ -1,5 +1,5 @@
 """
-SleepBrain v1.0.0 (Day 4): 6-Act Terminal Showdown (`sleepbrain demo [--live]`).
+SleepBrain v1.2.0: 6-Act Terminal Showdown (`sleepbrain demo [--live]`).
 
   - Default (`sleepbrain demo`): ~1.5s deterministic replay using real
     SleepBrainEngine + SubprocessSandbox + DriftGuard + SelfHealingSleep
@@ -53,7 +53,7 @@ def _bind_field_arg(source_code: str, fn_name: str, description: str, schema_key
     if fn is None or len(fn.args.args) != 2:
         return {}
     pname = fn.args.args[1].arg
-    mentioned = [k for k in schema_keys if re.search(rf"['\"`\b]{re.escape(k)}['\"`\b]", description)]
+    mentioned = [k for k in schema_keys if re.search(rf"(?:\b|['\"`]){re.escape(k)}(?:\b|['\"`])", description)]
     return {pname: mentioned[0]} if len(mentioned) == 1 else {}
 
 
@@ -64,7 +64,7 @@ def run_demo(
 ) -> Dict[str, Any]:
     mode_label = "LIVE LOCAL QWEN2.5-1.5B" if live else "DETERMINISTIC REPLAY (zero GGUF required)"
     print("=" * 76)
-    print(f"SLEEPBRAIN v1.0.0 — 6-ACT SELF-HEALING SKILL COMPILER DEMO [{mode_label}]")
+    print(f"SLEEPBRAIN v1.2.0 — 6-ACT SELF-HEALING SKILL COMPILER DEMO [{mode_label}]")
     print("=" * 76)
 
     own_tmp = workspace is None

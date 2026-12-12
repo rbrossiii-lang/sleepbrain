@@ -196,6 +196,47 @@ def cmd_bench():
     v11_dyn = ZeroTemplateASTPatchSynthesizer.compile_and_verify(t4_pr, t4_after, verify_rename_transfer=True)
     v11_ok = v11_surgical_ok and len(v11_dyn) >= 1 and all(s.rename_verified for s in v11_dyn)
 
+    # Domain 7: v1.2 Real OS-Subprocess MCP Stdio Self-Healing Loop
+    from sleepbrain.mcp_client import MCPStdioClient
+    with tempfile.TemporaryDirectory() as mcp_ws:
+        d1_code = (
+            "def solve(rows):\n"
+            "    out = []\n"
+            "    for r in rows:\n"
+            "        nr = dict(r)\n"
+            "        nr['val'] = int(str(nr['val']).strip())\n"
+            "        out.append(nr)\n"
+            "    return out\n"
+        )
+        d3_code = (
+            "def solve(rows):\n"
+            "    out = []\n"
+            "    for r in rows:\n"
+            "        nr = dict(r)\n"
+            "        nr['qty'] = int(str(nr['qty']).replace(',', '').strip())\n"
+            "        out.append(nr)\n"
+            "    return out\n"
+        )
+        with MCPStdioClient(workspace_dir=mcp_ws) as mc1:
+            mc1.record_trace("Parse ints", d1_code, [{"k": 1, "val": " 42 "}], [{"k": 1, "val": 42}], skill_name="mcp_int_bench")
+        with MCPStdioClient(workspace_dir=mcp_ws) as mc2:
+            mc2.dream_now(day=1)
+        with MCPStdioClient(workspace_dir=mcp_ws) as mc3:
+            r_hit = mc3.call_skill("mcp_int_bench", [{"k": 2, "units": " 88 "}], kwargs={"field": "units"}, day=2)
+            r_drift = mc3.call_skill("mcp_int_bench", [{"k": 3, "qty": "1,200"}], kwargs={"field": "qty"}, day=3)
+            mc3.attach_drift_fix("mcp_int_bench", d3_code, [{"k": 3, "qty": 1200}])
+        with MCPStdioClient(workspace_dir=mcp_ws) as mc4:
+            d3_m = mc4.dream_now(day=3)
+            r_v2 = mc4.call_skill("mcp_int_bench", [{"k": 4, "total": "3,400"}], kwargs={"field": "total"}, day=4)
+        v12_mcp_ok = bool(
+            r_hit["ok"]
+            and r_drift.get("quarantined")
+            and "mcp_int_bench" in d3_m["morning_diff"]["healed"]
+            and r_v2["ok"]
+            and r_v2["value"] == [{"k": 4, "total": 3400}]
+        )
+        v12_rtt_ms = round(sum(mc3.call_latencies_ms + mc4.call_latencies_ms) / max(1, len(mc3.call_latencies_ms + mc4.call_latencies_ms)), 1)
+
     for row in (r_data, r_ops, r_repo):
         print(
             f"{row['name']:26s} | Raw/Notes: {row['raw_pct']:5.1f}% -> "
@@ -219,6 +260,11 @@ def cmd_bench():
         f"Hybrid 5-Mod Pass: {v11_surgical_ok} | "
         f"Dyn Rules: {len(v11_dyn)} (Rename Safe: {v11_ok})"
     )
+    print(
+        f"{'Live MCP Stdio Self-Heal':26s} | 4-Proc Restart Loop | "
+        f"Quarantine->v2 Heal: {v12_mcp_ok} | "
+        f"Avg Stdio RTT: {v12_rtt_ms}ms"
+    )
     print("=" * 78)
     print(f"Verified on-disk Python compilation: {py_ok} | Completed in {time.time() - t0:.2f}s")
 
@@ -228,16 +274,32 @@ def cmd_mcp(workspace: str):
     SleepBrainMCPServer(workspace_dir=workspace).serve_stdio()
 
 
+def cmd_sleep(workspace: str, day: int | None = None, expiry_days: int = 3, min_uses: int = 2):
+    from sleepbrain.sdk import SleepBrainEngine
+    sb = SleepBrainEngine(workspace_dir=workspace)
+    try:
+        eff_day = day if day is not None else sb.store.get_current_day(default=1)
+        diff = sb.sleep(day=eff_day, expiry_days=expiry_days, min_uses=min_uses)
+        print(diff.plain_english())
+    finally:
+        sb.close()
+
+
 def cmd_skills(workspace: str):
     from sleepbrain.sdk import SleepBrainEngine
     sb = SleepBrainEngine(workspace_dir=workspace)
-    skills = sb.store.list_skills(status=None)
-    if not skills:
-        print(f"No compiled skills in {workspace} yet.")
-    else:
-        for s in skills:
-            print(f"- [{s.status:11s}] {s.name} v{s.version} | uses={s.uses} wins={s.wins} | {s.signature}")
-    sb.close()
+    try:
+        skills = sb.store.list_skills(status=None)
+        if not skills:
+            print(f"No compiled skills in {workspace} yet.")
+        else:
+            for s in skills:
+                print(
+                    f"- [{s.status:11s}] {s.name} v{s.version} | "
+                    f"uses={s.uses} wins={s.wins} tok_saved={s.tokens_saved} | {s.signature}"
+                )
+    finally:
+        sb.close()
 
 
 def cmd_replay(
@@ -257,7 +319,6 @@ def cmd_replay(
         ZeroTemplateASTPatchSynthesizer,
     )
     from sleepbrain.repo_pr_agent import LocalRepoPRLLMAdapter
-    from sleepbrain.sdk import SleepBrainEngine
 
     llm = LocalRepoPRLLMAdapter(model_path=model_path, n_ctx=2048, n_threads=2, max_tokens=240)
     harness = GitHubIssueReplayHarness(cache_dir="/tmp/sb_gh_cache")
@@ -276,34 +337,35 @@ def cmd_replay(
             )
         ]
 
-    eng = SleepBrainEngine(workspace_dir=workspace)
-    try:
-        for spec in specs:
-            res = harness.replay_issue(spec, llm, max_attempts=2)
-            rules = []
-            if res.passed and res.before_files and res.after_files:
-                rules = ZeroTemplateASTPatchSynthesizer.distill_from_diff(
-                    res.before_files,
-                    res.after_files,
-                    origin_repo=spec.repo,
-                )
-            print(
-                f"[{('PASS' if res.passed else 'FAIL')}] {spec.issue_id} | "
-                f"baseline_failed={res.baseline_failed} | attempts={res.attempts} | "
-                f"modes={res.patch_modes} | rules={[r.name for r in rules]} ({res.elapsed_s}s)"
+    for spec in specs:
+        res = harness.replay_issue(spec, llm, max_attempts=2)
+        rules = []
+        if res.passed and res.before_files and res.after_files:
+            rules = ZeroTemplateASTPatchSynthesizer.distill_from_diff(
+                res.before_files,
+                res.after_files,
+                origin_repo=spec.repo,
             )
-            if res.git_diff:
-                print(res.git_diff[:500])
-    finally:
-        eng.close()
+        print(
+            f"[{('PASS' if res.passed else 'FAIL')}] {spec.issue_id} | "
+            f"baseline_failed={res.baseline_failed} | attempts={res.attempts} | "
+            f"modes={res.patch_modes} | rules={[r.name for r in rules]} ({res.elapsed_s}s)"
+        )
+        if res.git_diff:
+            print(res.git_diff[:500])
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="sleepbrain", description="SleepBrain v1.1 — Local Self-Healing Auto-Automation Compiler")
+    parser = argparse.ArgumentParser(prog="sleepbrain", description="SleepBrain v1.2 — Local Self-Healing Auto-Automation Compiler")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("bench", help="Run the cross-domain Code-Compiling Sleep benchmark suite")
     p_mcp = sub.add_parser("mcp", help="Start the zero-dependency local MCP server on stdio")
     p_mcp.add_argument("--workspace", default=".sleepbrain", help="Workspace directory for SQLite skill store")
+    p_sl = sub.add_parser("sleep", help="Run offline Sleep compilation, self-healing, and pruning on a workspace")
+    p_sl.add_argument("--workspace", default=".sleepbrain", help="Workspace directory for SQLite skill store")
+    p_sl.add_argument("--day", type=int, default=None, help="Logical day number")
+    p_sl.add_argument("--expiry-days", type=int, default=3, help="Prune unused skills older than N days")
+    p_sl.add_argument("--min-uses", type=int, default=2, help="Minimum uses to keep a skill from pruning")
     p_sk = sub.add_parser("skills", help="List all Sleep-compiled skills in the local store")
     p_sk.add_argument("--workspace", default=".sleepbrain", help="Workspace directory for SQLite skill store")
     p_demo = sub.add_parser("demo", help="Run the 6-act self-healing skill compiler terminal showdown")
@@ -324,6 +386,8 @@ def main(argv=None):
         cmd_bench()
     elif args.command == "mcp":
         cmd_mcp(args.workspace)
+    elif args.command == "sleep":
+        cmd_sleep(args.workspace, day=args.day, expiry_days=args.expiry_days, min_uses=args.min_uses)
     elif args.command == "skills":
         cmd_skills(args.workspace)
     elif args.command == "demo":

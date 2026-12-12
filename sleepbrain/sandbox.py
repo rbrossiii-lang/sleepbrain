@@ -129,37 +129,109 @@ class HardenedASTGate:
     def _has_unsafe_format_string(fmt_str: str) -> bool:
         import string as _string
         try:
-            for _, field_name, _, _ in _string.Formatter().parse(fmt_str):
+            for _, field_name, format_spec, _ in _string.Formatter().parse(fmt_str):
                 if field_name and ("." in field_name or "[" in field_name or "__" in field_name):
+                    return True
+                if format_spec and ("{" in format_spec or "}" in format_spec or "." in format_spec or "[" in format_spec or "__" in format_spec):
                     return True
         except Exception:
             return True
         return False
 
+    @staticmethod
+    def _is_forbidden_ident(name: Optional[str]) -> bool:
+        if not name:
+            return False
+        return (
+            name in FORBIDDEN_NAMES
+            or name in _FORBIDDEN_ATTR_NAMES
+            or name.startswith("__")
+        )
+
     @classmethod
     def check(cls, code: str, extra_allowed_imports: Optional[Set[str]] = None) -> Tuple[bool, str]:
+        if not isinstance(code, str) or len(code) > 250_000:
+            return False, "Code payload invalid or exceeds 250KB limit"
         try:
             tree = ast.parse(code)
         except SyntaxError as e:
             return False, f"SyntaxError: {e}"
 
         allowed = ALLOWED_IMPORTS | (extra_allowed_imports or set())
+        verified_format_attr_ids: Set[int] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                if node.func.attr in ("format", "format_map"):
+                    if isinstance(node.func.value, ast.Constant) and isinstance(node.func.value.value, str):
+                        if cls._has_unsafe_format_string(node.func.value.value):
+                            return False, "Forbidden attribute/item traversal inside format string"
+                        verified_format_attr_ids.add(id(node.func))
+                    else:
+                        return False, "Forbidden dynamic str.format() call"
+
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     root = alias.name.split(".")[0]
-                    if root not in allowed:
+                    if alias.name == "*" or root not in allowed:
                         return False, f"Forbidden import: {alias.name}"
+                    if alias.asname and (alias.asname.startswith("_") or cls._is_forbidden_ident(alias.asname)):
+                        return False, f"Forbidden import alias: {alias.asname}"
             elif isinstance(node, ast.ImportFrom):
+                if getattr(node, "level", 0) != 0:
+                    return False, "Forbidden relative import"
                 root = (node.module or "").split(".")[0]
                 if root not in allowed:
                     return False, f"Forbidden from-import: {node.module}"
-            elif isinstance(node, ast.Name):
-                if node.id in FORBIDDEN_NAMES or node.id in _FORBIDDEN_ATTR_NAMES or (
-                    node.id.startswith("__") and node.id.endswith("__")
+                for alias in node.names:
+                    if alias.name == "*" or alias.name.startswith("_") or cls._is_forbidden_ident(alias.name):
+                        return False, f"Forbidden from-import symbol: {alias.name}"
+                    if alias.asname and (alias.asname.startswith("_") or cls._is_forbidden_ident(alias.asname)):
+                        return False, f"Forbidden from-import alias: {alias.asname}"
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                if cls._is_forbidden_ident(node.name) and not (
+                    isinstance(node, ast.FunctionDef)
+                    and node.name == "__init__"
+                    and extra_allowed_imports
                 ):
+                    return False, f"Forbidden definition name: {node.name}"
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    all_args = list(node.args.posonlyargs) + list(node.args.args) + list(node.args.kwonlyargs)
+                    if node.args.vararg:
+                        all_args.append(node.args.vararg)
+                    if node.args.kwarg:
+                        all_args.append(node.args.kwarg)
+                    for a in all_args:
+                        if cls._is_forbidden_ident(a.arg):
+                            return False, f"Forbidden parameter name: {a.arg}"
+            elif isinstance(node, ast.ExceptHandler):
+                if cls._is_forbidden_ident(node.name):
+                    return False, f"Forbidden exception binding name: {node.name}"
+            elif isinstance(node, (ast.Global, ast.Nonlocal)):
+                for nm in node.names:
+                    if cls._is_forbidden_ident(nm):
+                        return False, f"Forbidden scope identifier: {nm}"
+            elif isinstance(node, ast.Name):
+                if cls._is_forbidden_ident(node.id):
                     return False, f"Forbidden identifier: {node.id}"
+            elif isinstance(node, ast.MatchClass):
+                for attr in getattr(node, "kwd_attrs", []):
+                    if (
+                        attr.startswith("__")
+                        or attr in _FORBIDDEN_ATTR_NAMES
+                        or attr in ("format", "format_map")
+                        or (attr == "type" and not extra_allowed_imports)
+                    ):
+                        return False, f"Forbidden match class attribute: {attr}"
+            elif isinstance(node, (ast.MatchAs, ast.MatchStar)):
+                if cls._is_forbidden_ident(getattr(node, "name", None)):
+                    return False, f"Forbidden match binding name: {node.name}"
+            elif isinstance(node, ast.MatchMapping):
+                if cls._is_forbidden_ident(getattr(node, "rest", None)):
+                    return False, f"Forbidden match mapping name: {node.rest}"
             elif isinstance(node, ast.Attribute):
+                if node.attr in ("format", "format_map") and id(node) not in verified_format_attr_ids:
+                    return False, f"Forbidden attribute access: {node.attr}"
                 if node.attr.startswith("__") or (
                     node.attr in _FORBIDDEN_ATTR_NAMES
                     and not (
@@ -174,12 +246,6 @@ class HardenedASTGate:
             elif isinstance(node, ast.Call):
                 if isinstance(node.func, ast.Name) and node.func.id in FORBIDDEN_NAMES:
                     return False, f"Forbidden call: {node.func.id}()"
-                if isinstance(node.func, ast.Attribute) and node.func.attr in ("format", "format_map"):
-                    if isinstance(node.func.value, ast.Constant) and isinstance(node.func.value.value, str):
-                        if cls._has_unsafe_format_string(node.func.value.value):
-                            return False, "Forbidden attribute/item traversal inside format string"
-                    else:
-                        return False, "Forbidden dynamic str.format() call"
             elif isinstance(node, ast.Subscript):
                 sl = node.slice
                 if isinstance(sl, ast.Constant) and isinstance(sl.value, str):
@@ -232,7 +298,27 @@ def _safe_mod(mod, extra_block=()):
         attrs[k] = val
     return types.SimpleNamespace(**attrs)
 
+def _safe_typing_ns():
+    return types.SimpleNamespace(
+        Any=typing.Any,
+        Callable=typing.Callable,
+        Dict=typing.Dict,
+        Iterable=typing.Iterable,
+        List=typing.List,
+        Mapping=typing.Mapping,
+        Optional=typing.Optional,
+        Sequence=typing.Sequence,
+        Set=typing.Set,
+        Tuple=typing.Tuple,
+        Union=typing.Union,
+    )
+
 def _exec_with_safe_imports(src, label, env):
+    blocked_names = {
+        "sys", "os", "subprocess", "importlib", "ctypes", "types",
+        "inspect", "weakref", "marshal", "pickle", "builtins", "open",
+        "__builtins__", "__name__", "eval", "exec", "compile", "getattr",
+    }
     tree = ast.parse(src)
     kept_body = []
     for node in tree.body:
@@ -240,6 +326,8 @@ def _exec_with_safe_imports(src, label, env):
             for alias in node.names:
                 root = alias.name.split(".")[0]
                 as_name = alias.asname or root
+                if as_name.startswith("_") or as_name in blocked_names:
+                    raise ImportError(f"Blocked import alias: {as_name}")
                 if root in env:
                     env[as_name] = env[root]
         elif isinstance(node, ast.ImportFrom) and node.module:
@@ -247,9 +335,11 @@ def _exec_with_safe_imports(src, label, env):
             mod_obj = env.get(root)
             if mod_obj is not None:
                 for alias in node.names:
-                    if alias.name == "*":
-                        continue
+                    if alias.name == "*" or alias.name.startswith("_") or alias.name in blocked_names:
+                        raise ImportError(f"Blocked import symbol: {alias.name}")
                     as_name = alias.asname or alias.name
+                    if as_name.startswith("_") or as_name in blocked_names:
+                        raise ImportError(f"Blocked import alias: {as_name}")
                     if hasattr(mod_obj, alias.name):
                         env[as_name] = getattr(mod_obj, alias.name)
         else:
@@ -292,7 +382,6 @@ def _main():
     }
     if repo_mode:
         safe_builtins["__build_class__"] = __build_class__
-        safe_builtins["object"] = object
 
     env = {
         "__name__": "__sleepbrain_sandbox__",
@@ -308,7 +397,7 @@ def _main():
     }
     if repo_mode:
         env["ast"] = _safe_mod(ast)
-        env["typing"] = _safe_mod(typing)
+        env["typing"] = _safe_typing_ns()
 
     extra_code = payload.get("extra_code", "")
     code = payload["code"]
@@ -328,14 +417,14 @@ def _main():
             raise ValueError(f"Callable `{fn_name}` not found.")
         val = fn(*args, **kwargs)
         sys.stdout = old_stdout
-        print(json.dumps({"ok": True, "value": val, "stdout": out_buf.getvalue()}))
+        print(json.dumps({"ok": True, "value": val, "stdout": out_buf.getvalue()[:50000]}, allow_nan=False))
     except BaseException as e:
         sys.stdout = old_stdout
         print(json.dumps({
             "ok": False,
             "error": f"{type(e).__name__}: {e}",
-            "stdout": out_buf.getvalue(),
-        }))
+            "stdout": out_buf.getvalue()[:50000],
+        }, allow_nan=False))
 
 _main()
 '''
@@ -378,16 +467,23 @@ class SubprocessSandbox:
                 error=f"ASTSafetyGate blocked: {reason_c}",
             )
 
-        payload = json.dumps({
-            "code": code,
-            "extra_code": extra_code,
-            "fn_name": fn_name,
-            "args": list(args),
-            "kwargs": kwargs or {},
-            "cpu_limit_s": cpu_limit_s,
-            "mem_limit_mb": mem_limit_mb,
-            "repo_mode": repo_mode,
-        })
+        try:
+            payload = json.dumps({
+                "code": code,
+                "extra_code": extra_code,
+                "fn_name": fn_name,
+                "args": list(args),
+                "kwargs": kwargs or {},
+                "cpu_limit_s": cpu_limit_s,
+                "mem_limit_mb": mem_limit_mb,
+                "repo_mode": repo_mode,
+            }, allow_nan=False)
+        except (TypeError, ValueError) as e:
+            return SandboxResult(
+                ok=False,
+                elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 2),
+                error=f"SerializationError: {e}",
+            )
 
         try:
             proc = subprocess.run(
@@ -396,6 +492,7 @@ class SubprocessSandbox:
                 capture_output=True,
                 text=True,
                 timeout=timeout_s,
+                env={"LC_ALL": "C.UTF-8"},
             )
         except subprocess.TimeoutExpired:
             return SandboxResult(

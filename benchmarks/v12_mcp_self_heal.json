@@ -1,0 +1,652 @@
+{
+  "version": "1.2.0",
+  "meta": {
+    "hardware": "2-core CPU, 7.8GB RAM, 0 GPUs, 0 cloud APIs",
+    "mode": "live_qwen2.5_1.5b",
+    "model": "Qwen2.5-1.5B-Instruct-Q4_K_M",
+    "timestamp": "2026-12-12T14:34:39.111393+00:00",
+    "total_runtime_s": 259.98,
+    "transport": "stdio JSON-RPC 2.0 (6 restarted OS subprocesses)",
+    "day1_shared_cold_start": true,
+    "avg_mcp_skill_hit_rtt_ms": 89.21,
+    "max_mcp_skill_hit_rtt_ms": 100.96
+  },
+  "baselines": {
+    "raw_agent": {
+      "epochs": {
+        "day1": {
+          "epoch": "day1",
+          "tasks_total": 4,
+          "tasks_passed": 0,
+          "pass_rate_pct": 0.0,
+          "llm_calls": 4,
+          "prompt_tokens": 666,
+          "completion_tokens": 402,
+          "total_tokens": 1068,
+          "total_ms": 53707.43,
+          "avg_ms_per_task": 13426.9,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d1_euro",
+              "passed": false
+            },
+            {
+              "task_id": "d1_phone",
+              "passed": false
+            },
+            {
+              "task_id": "d1_pii",
+              "passed": false
+            },
+            {
+              "task_id": "d1_date",
+              "passed": false
+            }
+          ]
+        },
+        "day2": {
+          "epoch": "day2",
+          "tasks_total": 4,
+          "tasks_passed": 1,
+          "pass_rate_pct": 25.0,
+          "llm_calls": 4,
+          "prompt_tokens": 624,
+          "completion_tokens": 406,
+          "total_tokens": 1030,
+          "total_ms": 49863.86,
+          "avg_ms_per_task": 12466.0,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d2_euro",
+              "passed": false
+            },
+            {
+              "task_id": "d2_phone",
+              "passed": false
+            },
+            {
+              "task_id": "d2_pii",
+              "passed": true
+            },
+            {
+              "task_id": "d2_date",
+              "passed": false
+            }
+          ]
+        },
+        "day3": {
+          "epoch": "day3",
+          "tasks_total": 4,
+          "tasks_passed": 0,
+          "pass_rate_pct": 0.0,
+          "llm_calls": 4,
+          "prompt_tokens": 718,
+          "completion_tokens": 407,
+          "total_tokens": 1125,
+          "total_ms": 52552.28,
+          "avg_ms_per_task": 13138.1,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d3_euro",
+              "passed": false
+            },
+            {
+              "task_id": "d3_phone",
+              "passed": false
+            },
+            {
+              "task_id": "d3_pii",
+              "passed": false
+            },
+            {
+              "task_id": "d3_date",
+              "passed": false
+            }
+          ]
+        },
+        "day4": {
+          "epoch": "day4",
+          "tasks_total": 4,
+          "tasks_passed": 0,
+          "pass_rate_pct": 0.0,
+          "llm_calls": 4,
+          "prompt_tokens": 629,
+          "completion_tokens": 397,
+          "total_tokens": 1026,
+          "total_ms": 48894.54,
+          "avg_ms_per_task": 12223.6,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d4_euro",
+              "passed": false
+            },
+            {
+              "task_id": "d4_phone",
+              "passed": false
+            },
+            {
+              "task_id": "d4_pii",
+              "passed": false
+            },
+            {
+              "task_id": "d4_date",
+              "passed": false
+            }
+          ]
+        }
+      },
+      "totals": {
+        "tasks_total": 16,
+        "tasks_passed": 1,
+        "pass_rate_pct": 6.2,
+        "llm_calls": 16,
+        "prompt_tokens": 2637,
+        "completion_tokens": 1612,
+        "total_tokens": 4249,
+        "total_ms": 205018.1,
+        "avg_ms_per_task": 12813.6,
+        "skill_hits": 0,
+        "drift_quarantines": 0,
+        "drift_heals": 0,
+        "measured_local_cost_usd": 0.0
+      },
+      "vs_raw": {
+        "pass_rate_delta_pp": 0.0,
+        "token_reduction_pct": 0.0,
+        "llm_call_reduction_pct": 0.0,
+        "latency_speedup_x": 1.0
+      }
+    },
+    "frozen_mcp": {
+      "epochs": {
+        "day1": {
+          "epoch": "day1",
+          "tasks_total": 4,
+          "tasks_passed": 0,
+          "pass_rate_pct": 0.0,
+          "llm_calls": 4,
+          "prompt_tokens": 666,
+          "completion_tokens": 402,
+          "total_tokens": 1068,
+          "total_ms": 53707.43,
+          "avg_ms_per_task": 13426.9,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d1_euro",
+              "passed": false
+            },
+            {
+              "task_id": "d1_phone",
+              "passed": false
+            },
+            {
+              "task_id": "d1_pii",
+              "passed": false
+            },
+            {
+              "task_id": "d1_date",
+              "passed": false
+            }
+          ]
+        },
+        "day2": {
+          "epoch": "day2",
+          "tasks_total": 4,
+          "tasks_passed": 4,
+          "pass_rate_pct": 100.0,
+          "llm_calls": 0,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "total_ms": 346.89,
+          "avg_ms_per_task": 86.7,
+          "skill_hits": 4,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d2_euro",
+              "passed": true
+            },
+            {
+              "task_id": "d2_phone",
+              "passed": true
+            },
+            {
+              "task_id": "d2_pii",
+              "passed": true
+            },
+            {
+              "task_id": "d2_date",
+              "passed": true
+            }
+          ]
+        },
+        "day3": {
+          "epoch": "day3",
+          "tasks_total": 4,
+          "tasks_passed": 0,
+          "pass_rate_pct": 0.0,
+          "llm_calls": 0,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "total_ms": 339.19,
+          "avg_ms_per_task": 84.8,
+          "skill_hits": 4,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d3_euro",
+              "passed": false
+            },
+            {
+              "task_id": "d3_phone",
+              "passed": false
+            },
+            {
+              "task_id": "d3_pii",
+              "passed": false
+            },
+            {
+              "task_id": "d3_date",
+              "passed": false
+            }
+          ]
+        },
+        "day4": {
+          "epoch": "day4",
+          "tasks_total": 4,
+          "tasks_passed": 0,
+          "pass_rate_pct": 0.0,
+          "llm_calls": 0,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "total_ms": 348.56,
+          "avg_ms_per_task": 87.1,
+          "skill_hits": 4,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d4_euro",
+              "passed": false
+            },
+            {
+              "task_id": "d4_phone",
+              "passed": false
+            },
+            {
+              "task_id": "d4_pii",
+              "passed": false
+            },
+            {
+              "task_id": "d4_date",
+              "passed": false
+            }
+          ]
+        }
+      },
+      "totals": {
+        "tasks_total": 16,
+        "tasks_passed": 4,
+        "pass_rate_pct": 25.0,
+        "llm_calls": 4,
+        "prompt_tokens": 666,
+        "completion_tokens": 402,
+        "total_tokens": 1068,
+        "total_ms": 54742.1,
+        "avg_ms_per_task": 3421.4,
+        "skill_hits": 12,
+        "drift_quarantines": 0,
+        "drift_heals": 0,
+        "measured_local_cost_usd": 0.0
+      },
+      "vs_raw": {
+        "pass_rate_delta_pp": 18.8,
+        "token_reduction_pct": 74.9,
+        "llm_call_reduction_pct": 75.0,
+        "latency_speedup_x": 3.75
+      }
+    },
+    "sleepbrain_mcp": {
+      "epochs": {
+        "day1": {
+          "epoch": "day1",
+          "tasks_total": 4,
+          "tasks_passed": 0,
+          "pass_rate_pct": 0.0,
+          "llm_calls": 4,
+          "prompt_tokens": 666,
+          "completion_tokens": 402,
+          "total_tokens": 1068,
+          "total_ms": 53707.43,
+          "avg_ms_per_task": 13426.9,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d1_euro",
+              "passed": false
+            },
+            {
+              "task_id": "d1_phone",
+              "passed": false
+            },
+            {
+              "task_id": "d1_pii",
+              "passed": false
+            },
+            {
+              "task_id": "d1_date",
+              "passed": false
+            }
+          ]
+        },
+        "day2": {
+          "epoch": "day2",
+          "tasks_total": 4,
+          "tasks_passed": 4,
+          "pass_rate_pct": 100.0,
+          "llm_calls": 0,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "total_ms": 366.34,
+          "avg_ms_per_task": 91.6,
+          "skill_hits": 4,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d2_euro",
+              "passed": true
+            },
+            {
+              "task_id": "d2_phone",
+              "passed": true
+            },
+            {
+              "task_id": "d2_pii",
+              "passed": true
+            },
+            {
+              "task_id": "d2_date",
+              "passed": true
+            }
+          ]
+        },
+        "day3": {
+          "epoch": "day3",
+          "tasks_total": 4,
+          "tasks_passed": 0,
+          "pass_rate_pct": 0.0,
+          "llm_calls": 4,
+          "prompt_tokens": 718,
+          "completion_tokens": 500,
+          "total_tokens": 1218,
+          "total_ms": 45626.42,
+          "avg_ms_per_task": 11406.6,
+          "skill_hits": 0,
+          "drift_quarantines": 4,
+          "drift_heals": 4,
+          "tasks": [
+            {
+              "task_id": "d3_euro",
+              "passed": false
+            },
+            {
+              "task_id": "d3_phone",
+              "passed": false
+            },
+            {
+              "task_id": "d3_pii",
+              "passed": false
+            },
+            {
+              "task_id": "d3_date",
+              "passed": false
+            }
+          ]
+        },
+        "day4": {
+          "epoch": "day4",
+          "tasks_total": 4,
+          "tasks_passed": 4,
+          "pass_rate_pct": 100.0,
+          "llm_calls": 0,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "total_ms": 347.36,
+          "avg_ms_per_task": 86.8,
+          "skill_hits": 4,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d4_euro",
+              "passed": true
+            },
+            {
+              "task_id": "d4_phone",
+              "passed": true
+            },
+            {
+              "task_id": "d4_pii",
+              "passed": true
+            },
+            {
+              "task_id": "d4_date",
+              "passed": true
+            }
+          ]
+        }
+      },
+      "totals": {
+        "tasks_total": 16,
+        "tasks_passed": 8,
+        "pass_rate_pct": 50.0,
+        "llm_calls": 8,
+        "prompt_tokens": 1384,
+        "completion_tokens": 902,
+        "total_tokens": 2286,
+        "total_ms": 100047.6,
+        "avg_ms_per_task": 6253.0,
+        "skill_hits": 8,
+        "drift_quarantines": 4,
+        "drift_heals": 4,
+        "measured_local_cost_usd": 0.0
+      },
+      "vs_raw": {
+        "pass_rate_delta_pp": 43.8,
+        "token_reduction_pct": 46.2,
+        "llm_call_reduction_pct": 50.0,
+        "latency_speedup_x": 2.05
+      }
+    }
+  },
+  "modeled_cloud_api": {
+    "disclaimer": "MODELED PROJECTION ONLY \u2014 benchmark ran 100% locally on Qwen2.5-1.5B-Instruct-Q4_K_M ($0.00 actual spend). Projected USD applies public list rates to exact measured local prompt/completion tokens.",
+    "assumptions_per_1m_usd": {
+      "gpt-4o-mini": {
+        "input": 0.15,
+        "output": 0.6
+      },
+      "gpt-4o": {
+        "input": 2.5,
+        "output": 10.0
+      },
+      "claude-3.5-sonnet": {
+        "input": 3.0,
+        "output": 15.0
+      }
+    },
+    "models": {
+      "gpt-4o-mini": {
+        "raw_agent": {
+          "run_equivalent_usd": 0.001363,
+          "steady_state_1k_tasks_usd": 0.0843
+        },
+        "frozen_mcp": {
+          "run_equivalent_usd": 0.000341,
+          "steady_state_1k_tasks_usd": 0.0
+        },
+        "sleepbrain_mcp": {
+          "run_equivalent_usd": 0.000749,
+          "steady_state_1k_tasks_usd": 0.0
+        }
+      },
+      "gpt-4o": {
+        "raw_agent": {
+          "run_equivalent_usd": 0.022713,
+          "steady_state_1k_tasks_usd": 1.405
+        },
+        "frozen_mcp": {
+          "run_equivalent_usd": 0.005685,
+          "steady_state_1k_tasks_usd": 0.0
+        },
+        "sleepbrain_mcp": {
+          "run_equivalent_usd": 0.01248,
+          "steady_state_1k_tasks_usd": 0.0
+        }
+      },
+      "claude-3.5-sonnet": {
+        "raw_agent": {
+          "run_equivalent_usd": 0.032091,
+          "steady_state_1k_tasks_usd": 1.9905
+        },
+        "frozen_mcp": {
+          "run_equivalent_usd": 0.008028,
+          "steady_state_1k_tasks_usd": 0.0
+        },
+        "sleepbrain_mcp": {
+          "run_equivalent_usd": 0.017682,
+          "steady_state_1k_tasks_usd": 0.0
+        }
+      }
+    }
+  },
+  "lifecycle": [
+    {
+      "phase": "night1_sleep",
+      "process_restart": true,
+      "list_changed_notification": true,
+      "compiled_tools": [
+        "skill:mcp_date_norm",
+        "skill:mcp_euro_amount",
+        "skill:mcp_phone_norm",
+        "skill:mcp_text_scrub"
+      ],
+      "summary": "Morning Diff (Day 1): 4 new tools compiled, 0 drifted tools self-healed, 0 quarantined, 0 stale tools pruned (4 active tools, ~0 tokens saved)."
+    },
+    {
+      "phase": "day3_drift",
+      "process_restart": true,
+      "quarantined_events": [
+        {
+          "task_id": "d3_euro",
+          "skill": "mcp_euro_amount",
+          "detection_mode": "client_report_drift"
+        },
+        {
+          "task_id": "d3_phone",
+          "skill": "mcp_phone_norm",
+          "detection_mode": "server_contract_quarantine"
+        },
+        {
+          "task_id": "d3_pii",
+          "skill": "mcp_text_scrub",
+          "detection_mode": "server_contract_quarantine"
+        },
+        {
+          "task_id": "d3_date",
+          "skill": "mcp_date_norm",
+          "detection_mode": "server_contract_quarantine"
+        }
+      ]
+    },
+    {
+      "phase": "night3_self_heal",
+      "process_restart": true,
+      "list_changed_notification": true,
+      "healed_skills": [
+        "mcp_euro_amount",
+        "mcp_phone_norm",
+        "mcp_text_scrub",
+        "mcp_date_norm"
+      ],
+      "total_tokens_saved_preserved": 1400,
+      "summary": "Morning Diff (Day 3): 0 new tools compiled, 4 drifted tools self-healed, 4 quarantined, 0 stale tools pruned (4 active tools, ~1400 tokens saved)."
+    },
+    {
+      "phase": "day4_recovery",
+      "process_restart": true,
+      "final_store_stats": {
+        "current_day": 3,
+        "pending_traces": 0,
+        "pending_drift_events": 0,
+        "skills": [
+          {
+            "name": "mcp_date_norm",
+            "version": 2,
+            "status": "active",
+            "uses": 3,
+            "wins": 2,
+            "failures": 1,
+            "tokens_saved": 700,
+            "ms_saved": 15835.51
+          },
+          {
+            "name": "mcp_euro_amount",
+            "version": 2,
+            "status": "active",
+            "uses": 3,
+            "wins": 2,
+            "failures": 1,
+            "tokens_saved": 700,
+            "ms_saved": 15830.05
+          },
+          {
+            "name": "mcp_phone_norm",
+            "version": 2,
+            "status": "active",
+            "uses": 3,
+            "wins": 2,
+            "failures": 1,
+            "tokens_saved": 700,
+            "ms_saved": 15832.25
+          },
+          {
+            "name": "mcp_text_scrub",
+            "version": 2,
+            "status": "active",
+            "uses": 3,
+            "wins": 2,
+            "failures": 1,
+            "tokens_saved": 700,
+            "ms_saved": 15829.92
+          }
+        ]
+      }
+    }
+  ]
+}

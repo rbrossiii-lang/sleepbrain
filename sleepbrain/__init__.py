@@ -61,12 +61,14 @@ from sleepbrain.synthesizer import (
     SkillRouter,
 )
 from sleepbrain.open_agent import LocalCodeLLMAdapter, OpenCodeAgent
+from sleepbrain.contracts import evaluate_contract, extract_default_kwargs, validate_contract
 from sleepbrain.sandbox import HardenedASTGate, SandboxResult, SubprocessSandbox
 from sleepbrain.skill_store import EvidenceCase, SkillRecord, SkillRetriever, SkillStore
 from sleepbrain.llm_synthesizer import ASTLiteralExtractor, LLMSkillSynthesizer
 from sleepbrain.git_sandbox import GitRepoWorkspace, PytestReport
 from sleepbrain.healer import DriftEvent, DriftGuard, MorningDiff, SelfHealingSleep
 from sleepbrain.sdk import SleepBrainEngine
+from sleepbrain.mcp_client import MCPError, MCPStdioClient
 from sleepbrain.mcp_server import SleepBrainMCPServer
 from sleepbrain.repo_pr_benchmark import (
     RepoPRTask,
@@ -100,7 +102,7 @@ from sleepbrain.github_replay import (
 from sleepbrain.telemetry import CallRecord, CompoundingMetrics, EpochSummary, TrackedLocalQwenAdapter
 from sleepbrain.demo import run_demo
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 __all__ = [
     "World",
@@ -151,6 +153,9 @@ __all__ = [
     "SkillRouter",
     "LocalCodeLLMAdapter",
     "OpenCodeAgent",
+    "evaluate_contract",
+    "extract_default_kwargs",
+    "validate_contract",
     "HardenedASTGate",
     "SandboxResult",
     "SubprocessSandbox",
@@ -167,6 +172,8 @@ __all__ = [
     "MorningDiff",
     "SelfHealingSleep",
     "SleepBrainEngine",
+    "MCPError",
+    "MCPStdioClient",
     "SleepBrainMCPServer",
     "RepoPRTask",
     "generate_repo_pr_curriculum",

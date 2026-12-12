@@ -1,14 +1,14 @@
 """
-SleepBrain v1.0 (Day 1): Zero-Template Generalizer & Counterfactual Regression Gate.
+SleepBrain v1.2.0: Zero-Template Generalizer & Counterfactual Regression Gate.
 
-Replaces v9.5's hardcoded tag-branching synthesizer with a 100% domain-agnostic
+Replaces hardcoded tag-branching synthesizers with a 100% domain-agnostic
 3-stage Sleep compilation pipeline:
   1. `ASTLiteralExtractor`: walks any winning Wake `solve(rows)` AST to identify
      hardcoded dictionary keys (input keys vs. newly created output keys).
   2. Zero-Template Generalization: supports live LLM refactoring (`llm_fn`) with
-     up to 2 repair retries AND a deterministic AST-based parameter lifter
-     (`ast.NodeTransformer` + `ast.unparse`) that works on ANY Python transform
-     without a single hardcoded domain tag.
+     strict AST signature & single-function purity enforcement, AND a deterministic
+     AST parameter lifter (`ast.NodeTransformer` + `ast.unparse`) that works on
+     ANY Python transform without a single hardcoded domain tag.
   3. Counterfactual Regression Gate (`SubprocessSandbox`): verifies the generalized
      function passes BOTH all original Wake evidence AND auto-generated schema-
      perturbed tests (renamed dict keys) before admission into `SkillStore`.
@@ -20,8 +20,14 @@ from dataclasses import dataclass
 import re
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
+from sleepbrain.contracts import validate_contract
 from sleepbrain.sandbox import HardenedASTGate, SubprocessSandbox
-from sleepbrain.skill_store import EvidenceCase, SkillRecord, SkillStore
+from sleepbrain.skill_store import (
+    EvidenceCase,
+    SkillRecord,
+    SkillStore,
+    validate_skill_name,
+)
 
 
 @dataclass
@@ -35,10 +41,15 @@ class ASTLiteralExtractor:
     """Inspects a Python function AST to find hardcoded dictionary key literals."""
 
     @staticmethod
-    def extract(code: str, sample_input_rows: List[Dict[str, Any]]) -> ExtractedLiterals:
+    def extract(code: str, sample_input_rows: Any) -> ExtractedLiterals:
         tree = ast.parse(code)
+        rows_iter = (
+            sample_input_rows
+            if isinstance(sample_input_rows, list)
+            else ([sample_input_rows] if isinstance(sample_input_rows, dict) else [])
+        )
         sample_keys: Set[str] = set()
-        for r in sample_input_rows:
+        for r in rows_iter:
             if isinstance(r, dict):
                 sample_keys.update(r.keys())
 
@@ -51,12 +62,10 @@ class ASTLiteralExtractor:
                 seen_order.append(s)
 
         for node in ast.walk(tree):
-            # Subscript access: r["price"] or nr["growth_pct"] = ...
             if isinstance(node, ast.Subscript):
                 sl = node.slice
                 if isinstance(sl, ast.Constant) and isinstance(sl.value, str):
                     record(sl.value)
-            # Dict .get("key", ...) / .pop("key", ...)
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
                 if node.func.attr in ("get", "pop", "setdefault") and node.args:
                     a0 = node.args[0]
@@ -101,7 +110,7 @@ def _slugify_skill_name(description: str) -> str:
     name = "skill_" + "_".join(kept)
     if not name[0].isalpha():
         name = "skill_" + name
-    return name
+    return name[:60]
 
 
 def _extract_code_block(reply: str) -> str:
@@ -120,6 +129,31 @@ def _rename_row_keys(rows: Any, rename_map: Dict[str, str]) -> Any:
     if isinstance(rows, dict):
         return {rename_map.get(k, k): v for k, v in rows.items()}
     return rows
+
+
+def _is_pure_single_function_module(code: str, fn_name: str, expected_arg_names: Optional[List[str]] = None) -> Tuple[bool, str]:
+    """Ensure module contains ONLY safe imports/docstrings and a single top-level FunctionDef."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError as e:
+        return False, f"SyntaxError: {e}"
+    fn_defs: List[ast.FunctionDef] = []
+    for stmt in tree.body:
+        if isinstance(stmt, (ast.Import, ast.ImportFrom)):
+            continue
+        if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str):
+            continue
+        if isinstance(stmt, ast.FunctionDef):
+            fn_defs.append(stmt)
+            continue
+        return False, f"Forbidden top-level statement `{type(stmt).__name__}` in skill code"
+    if len(fn_defs) != 1 or fn_defs[0].name != fn_name:
+        return False, f"Skill module must define exactly one top-level function `{fn_name}`"
+    if expected_arg_names is not None:
+        actual_args = [a.arg for a in fn_defs[0].args.args]
+        if actual_args != expected_arg_names:
+            return False, f"Function signature args {actual_args} != expected {expected_arg_names}"
+    return True, "ok"
 
 
 class LLMSkillSynthesizer:
@@ -144,50 +178,63 @@ class LLMSkillSynthesizer:
         fn_name: str,
         docstring: str,
         extracted: ExtractedLiterals,
-    ) -> Tuple[str, str, Dict[str, str]]:
+    ) -> Tuple[str, str, Dict[str, str], List[str]]:
         """
         Deterministically lift hardcoded dict-key literals into keyword parameters
         using Python's `ast` module + `ast.unparse`, adding single-dict polymorphism.
         """
-        # Strip top-level imports (provided cleanly in sandbox & exported module)
-        clean_lines = [
-            ln for ln in solve_code.splitlines()
-            if not ln.strip().startswith("import ") and not ln.strip().startswith("from ")
-        ]
-        tree = ast.parse("\n".join(clean_lines))
+        ok_gate, reason_gate = HardenedASTGate.check(solve_code)
+        if not ok_gate:
+            raise ValueError(f"AST gate blocked Wake code: {reason_gate}")
 
+        ok_pure, reason_pure = _is_pure_single_function_module(solve_code, "solve")
+        if not ok_pure:
+            raise ValueError(reason_pure)
+
+        raw_tree = ast.parse(solve_code)
         target_fn: Optional[ast.FunctionDef] = None
-        for node in tree.body:
+        for node in raw_tree.body:
             if isinstance(node, ast.FunctionDef) and node.name == "solve":
                 target_fn = node
                 break
         if target_fn is None or not target_fn.args.args:
             raise ValueError("Wake code must define `def solve(rows):`")
 
+        tree = ast.Module(body=[target_fn], type_ignores=[])
+        existing_arg_names = {a.arg for a in target_fn.args.args}
         rows_arg_name = target_fn.args.args[0].arg
+
+        def _alloc_param(base: str) -> str:
+            cand = base
+            n = 1
+            while cand in existing_arg_names:
+                cand = f"{base}_{n}"
+                n += 1
+            existing_arg_names.add(cand)
+            return cand
+
         literal_to_param: Dict[str, str] = {}
         param_defaults: List[Tuple[str, str]] = []
 
         for idx, k in enumerate(extracted.input_keys):
-            pname = f"field_{idx}" if len(extracted.input_keys) > 1 else "field"
+            base = f"field_{idx}" if len(extracted.input_keys) > 1 else "field"
+            pname = _alloc_param(base)
             literal_to_param[k] = pname
             param_defaults.append((pname, k))
 
         for idx, k in enumerate(extracted.output_only_keys):
-            pname = f"out_field_{idx}" if len(extracted.output_only_keys) > 1 else "out_field"
+            base = f"out_field_{idx}" if len(extracted.output_only_keys) > 1 else "out_field"
+            pname = _alloc_param(base)
             literal_to_param[k] = pname
             param_defaults.append((pname, k))
 
-        # Rewrite subscript / .get() literals into parameter names
         target_fn = _KeyLifterTransformer(literal_to_param).visit(target_fn)
         target_fn.name = fn_name
 
-        # Append lifted keyword parameters with original literals as defaults
         for pname, default_val in param_defaults:
             target_fn.args.args.append(ast.arg(arg=pname))
             target_fn.args.defaults.append(ast.Constant(value=default_val))
 
-        # Inject docstring + single-dict polymorphic guard at the top of function body
         kw_pass = ", ".join(f"{p}={p}" for p, _ in param_defaults)
         call_tail = f", {kw_pass}" if kw_pass else ""
         guard_stmt = ast.parse(
@@ -199,9 +246,21 @@ class LLMSkillSynthesizer:
 
         ast.fix_missing_locations(tree)
         source = ast.unparse(tree)
-        sig_params = ", ".join([rows_arg_name] + [f'{p}="{d}"' for p, d in param_defaults])
-        signature = f"{fn_name}({sig_params})"
-        return source, signature, literal_to_param
+        # Preserve any original parameters before lifted ones in signature text
+        orig_count = len(target_fn.args.args) - len(param_defaults)
+        orig_defs_offset = orig_count - (len(target_fn.args.defaults) - len(param_defaults))
+        sig_items: List[str] = []
+        for idx, a in enumerate(target_fn.args.args[:orig_count]):
+            if idx >= orig_defs_offset:
+                d_node = target_fn.args.defaults[idx - orig_defs_offset]
+                sig_items.append(f"{a.arg}={ast.unparse(d_node)}")
+            else:
+                sig_items.append(a.arg)
+        for p, d in param_defaults:
+            sig_items.append(f'{p}="{d}"')
+        signature = f"{fn_name}({', '.join(sig_items)})"
+        expected_args = [a.arg for a in target_fn.args.args]
+        return source, signature, literal_to_param, expected_args
 
     def _verify_with_counterfactuals(
         self,
@@ -209,16 +268,24 @@ class LLMSkillSynthesizer:
         fn_name: str,
         evidence_cases: List[EvidenceCase],
         literal_to_param: Dict[str, str],
+        expected_arg_names: Optional[List[str]] = None,
     ) -> Tuple[bool, str]:
         """
         Counterfactual Regression Gate inside SubprocessSandbox:
-          1. Must pass 100% of original Wake evidence cases.
-          2. Must pass auto-generated schema-perturbed counterfactual tests where
+          1. Must pass HardenedASTGate & single-function AST purity check.
+          2. Must pass 100% of original Wake evidence cases.
+          3. Must pass auto-generated schema-perturbed counterfactual tests where
              lifted keys are renamed to brand-new unseen strings!
         """
         safe, reason = HardenedASTGate.check(source_code)
         if not safe:
             return False, f"AST gate failed: {reason}"
+
+        pure, pure_msg = _is_pure_single_function_module(
+            source_code, fn_name, expected_arg_names=expected_arg_names
+        )
+        if not pure:
+            return False, f"AST purity check failed: {pure_msg}"
 
         for idx, ev in enumerate(evidence_cases):
             res = SubprocessSandbox.run(
@@ -233,8 +300,7 @@ class LLMSkillSynthesizer:
             if res.value != ev.expected_output:
                 return False, f"Original evidence #{idx} mismatch: got {res.value!r}"
 
-            # Counterfactual schema perturbation test (proves true generalization!)
-            if literal_to_param and ev.input_args and isinstance(ev.input_args[0], list):
+            if literal_to_param and ev.input_args and isinstance(ev.input_args[0], (list, dict)):
                 rename_map = {
                     orig_lit: f"__cf_{i}_{orig_lit}__"
                     for i, orig_lit in enumerate(literal_to_param.keys())
@@ -263,30 +329,44 @@ class LLMSkillSynthesizer:
         self,
         task_description: str,
         wake_code: str,
-        sample_input: List[Dict[str, Any]],
+        sample_input: Any,
         golden_output: Any,
         skill_name: Optional[str] = None,
         day: int = 1,
         persist: bool = True,
+        input_kwargs: Optional[Dict[str, Any]] = None,
+        output_contract: Optional[List[Dict[str, Any]]] = None,
     ) -> Tuple[Optional[SkillRecord], str]:
         """
         Generalize a winning Wake `solve(rows)` function into a verified, reusable
         SkillRecord and optionally persist it into `SkillStore`.
         """
         fn_name = skill_name or _slugify_skill_name(task_description)
+        try:
+            validate_skill_name(fn_name)
+        except ValueError as e:
+            return None, str(e)
+
+        ok_con, con_msg = validate_contract(output_contract)
+        if not ok_con:
+            return None, f"Invalid output_contract: {con_msg}"
+
+        existing = self.store.get(fn_name)
+        if persist and existing is not None and existing.status == "quarantined":
+            return None, f"Skill `{fn_name}` is quarantined; attach drift fix via SelfHealingSleep"
+
         extracted = ASTLiteralExtractor.extract(wake_code, sample_input)
         evidence = [
             EvidenceCase(
                 input_args=[copy.deepcopy(sample_input)],
-                input_kwargs={},
+                input_kwargs=copy.deepcopy(input_kwargs or {}),
                 expected_output=copy.deepcopy(golden_output),
                 source="wake",
             )
         ]
 
-        # Build canonical AST-lifted parameter map first so we know the exact counterfactual keys
         try:
-            ast_source, ast_sig, lit_map = self._ast_lift_function(
+            ast_source, ast_sig, lit_map, expected_args = self._ast_lift_function(
                 wake_code, fn_name, task_description, extracted
             )
         except Exception as e:
@@ -300,7 +380,7 @@ class LLMSkillSynthesizer:
             last_err = ""
             for _ in range(2):
                 prompt = (
-                    f"Refactor this working Python function into a reusable function named `{fn_name}` "
+                    f"Refactor this working Python function into a single pure function named `{fn_name}` "
                     f"with exact signature `{ast_sig}`.\n"
                     f"Task: {task_description}\n"
                     f"Original code:\n```python\n{wake_code}\n```\n"
@@ -308,7 +388,9 @@ class LLMSkillSynthesizer:
                     f"Return ONLY valid Python code inside ```python```."
                 )
                 cand_code = _extract_code_block(self.llm_fn(prompt))
-                ok, err = self._verify_with_counterfactuals(cand_code, fn_name, evidence, lit_map)
+                ok, err = self._verify_with_counterfactuals(
+                    cand_code, fn_name, evidence, lit_map, expected_arg_names=expected_args
+                )
                 if ok:
                     chosen_source = cand_code
                     break
@@ -316,15 +398,105 @@ class LLMSkillSynthesizer:
 
         # Stage 2B: Deterministic AST-lifted version (always counterfactual-verified!)
         if chosen_source is None:
-            ok, err = self._verify_with_counterfactuals(ast_source, fn_name, evidence, lit_map)
+            ok, err = self._verify_with_counterfactuals(
+                ast_source, fn_name, evidence, lit_map, expected_arg_names=expected_args
+            )
             if not ok:
                 return None, f"Counterfactual verification failed: {err}"
             chosen_source = ast_source
 
-        existing = self.store.get(fn_name)
+        def _extract_defaults(src_code: str) -> Dict[str, Any]:
+            try:
+                t = ast.parse(src_code)
+            except SyntaxError:
+                return {}
+            for nd in t.body:
+                if isinstance(nd, ast.FunctionDef):
+                    pos = list(nd.args.args)
+                    defs = list(nd.args.defaults)
+                    res: Dict[str, Any] = {}
+                    if defs:
+                        for a, d in zip(pos[-len(defs):], defs):
+                            try:
+                                res[a.arg] = ast.literal_eval(d)
+                            except Exception:
+                                pass
+                    for ka, kd in zip(nd.args.kwonlyargs, nd.args.kw_defaults):
+                        if kd is not None:
+                            try:
+                                res[ka.arg] = ast.literal_eval(kd)
+                            except Exception:
+                                pass
+                    return res
+            return {}
+
+        chosen_defaults = _extract_defaults(chosen_source)
+        normalized_evidence = [
+            EvidenceCase(
+                input_args=ev.input_args,
+                input_kwargs={**chosen_defaults, **ev.input_kwargs},
+                expected_output=ev.expected_output,
+                source=ev.source,
+            )
+            for ev in evidence
+        ]
+
+        # If updating an existing active skill via record_trace + dream, verify zero regressions!
+        merged_evidence = list(normalized_evidence)
+        uses = wins = failures = tokens_saved = 0
+        ms_saved = 0.0
+        created_day = day
+        final_contract = list(output_contract or [])
+        if persist and existing is not None:
+            old_defaults = _extract_defaults(existing.source_code)
+            allowed_new_kw = set(chosen_defaults.keys())
+            preserved_prior: List[EvidenceCase] = []
+            for prior in existing.evidence:
+                full_prior_kw = {**old_defaults, **prior.input_kwargs}
+                replay_kw: Dict[str, Any] = {
+                    k: v for k, v in full_prior_kw.items() if k in allowed_new_kw
+                }
+                if len(old_defaults) == 1 and len(allowed_new_kw) == 1:
+                    old_k = next(iter(old_defaults.keys()))
+                    new_k = next(iter(allowed_new_kw))
+                    if old_k not in allowed_new_kw and new_k not in replay_kw and old_k in full_prior_kw:
+                        replay_kw[new_k] = full_prior_kw[old_k]
+                r_old = SubprocessSandbox.run(
+                    code=chosen_source,
+                    fn_name=fn_name,
+                    args=tuple(prior.input_args),
+                    kwargs=replay_kw,
+                    repo_mode=bool(existing.is_repo),
+                    timeout_s=self.timeout_s,
+                )
+                if not r_old.ok or r_old.value != prior.expected_output:
+                    return None, f"Update to active `{fn_name}` regressed prior evidence"
+                preserved_prior.append(
+                    EvidenceCase(
+                        input_args=prior.input_args,
+                        input_kwargs=full_prior_kw,
+                        expected_output=prior.expected_output,
+                        source=prior.source,
+                    )
+                )
+            merged_evidence = preserved_prior + normalized_evidence
+            uses = existing.uses
+            wins = existing.wins
+            failures = existing.failures
+            tokens_saved = existing.tokens_saved
+            ms_saved = existing.ms_saved
+            created_day = existing.created_day
+            if not final_contract:
+                final_contract = list(existing.output_contract)
+
         version = (existing.version + 1) if existing else 1
+        rows_for_keys = (
+            sample_input
+            if isinstance(sample_input, list)
+            else ([sample_input] if isinstance(sample_input, dict) else [])
+        )
         schema_keys = sorted(
-            {k for r in sample_input if isinstance(r, dict) for k in r.keys()}
+            {k for r in rows_for_keys if isinstance(r, dict) for k in r.keys()}
         )
 
         record = SkillRecord(
@@ -333,11 +505,18 @@ class LLMSkillSynthesizer:
             docstring=task_description,
             source_code=chosen_source,
             input_schema_keys=schema_keys,
-            evidence=evidence,
+            evidence=merged_evidence,
+            output_contract=final_contract,
             version=version,
             status="active",
-            created_day=day,
+            uses=uses,
+            wins=wins,
+            failures=failures,
+            tokens_saved=tokens_saved,
+            ms_saved=ms_saved,
+            created_day=created_day,
             last_used_day=day,
+            is_repo=False,
         )
         if persist:
             self.store.upsert(record)
