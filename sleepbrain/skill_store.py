@@ -136,6 +136,9 @@ class SkillRecord:
     is_repo: bool = False
     last_win_tokens: int = 0
     last_win_ms: float = 0.0
+    depth: int = 1
+    dependencies: List[str] = field(default_factory=list)
+    composite_steps: List[Dict[str, Any]] = field(default_factory=list)
 
     def __post_init__(self):
         if not self.sha256:
@@ -166,6 +169,19 @@ class DriftEventRecord:
     has_expected_output: bool = False
     status: str = "pending"
     event_id: Optional[int] = None
+
+
+@dataclass
+class ChainTraceRecord:
+    task_description: str
+    steps: List[Dict[str, Any]]
+    sample_input: Any
+    golden_output: Any
+    composite_name: Optional[str] = None
+    output_contract: List[Dict[str, Any]] = field(default_factory=list)
+    day: int = 1
+    chain_id: Optional[int] = None
+    status: str = "pending"
 
 
 class SkillStore:
@@ -210,11 +226,14 @@ class SkillStore:
                 last_used_day INTEGER NOT NULL DEFAULT 1,
                 is_repo INTEGER NOT NULL DEFAULT 0,
                 last_win_tokens INTEGER NOT NULL DEFAULT 0,
-                last_win_ms REAL NOT NULL DEFAULT 0.0
+                last_win_ms REAL NOT NULL DEFAULT 0.0,
+                depth INTEGER NOT NULL DEFAULT 1,
+                dependencies TEXT NOT NULL DEFAULT '[]',
+                composite_steps TEXT NOT NULL DEFAULT '[]'
             )
             """
         )
-        # Safe forward migration for existing v1.0/v1.1 SQLite DBs
+        # Safe forward migration for existing v1.0/v1.1/v1.2 SQLite DBs
         cols = {
             r["name"]
             for r in self.conn.execute("PRAGMA table_info(skills)").fetchall()
@@ -234,6 +253,18 @@ class SkillStore:
         if "last_win_ms" not in cols:
             self.conn.execute(
                 "ALTER TABLE skills ADD COLUMN last_win_ms REAL NOT NULL DEFAULT 0.0"
+            )
+        if "depth" not in cols:
+            self.conn.execute(
+                "ALTER TABLE skills ADD COLUMN depth INTEGER NOT NULL DEFAULT 1"
+            )
+        if "dependencies" not in cols:
+            self.conn.execute(
+                "ALTER TABLE skills ADD COLUMN dependencies TEXT NOT NULL DEFAULT '[]'"
+            )
+        if "composite_steps" not in cols:
+            self.conn.execute(
+                "ALTER TABLE skills ADD COLUMN composite_steps TEXT NOT NULL DEFAULT '[]'"
             )
 
         self.conn.execute(
@@ -263,6 +294,22 @@ class SkillStore:
                 healed_wake_code TEXT,
                 expected_output TEXT,
                 has_expected_output INTEGER NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'pending',
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        self.conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS execution_chains (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_description TEXT NOT NULL,
+                steps_json TEXT NOT NULL,
+                sample_input TEXT NOT NULL,
+                golden_output TEXT NOT NULL,
+                composite_name TEXT,
+                output_contract TEXT NOT NULL DEFAULT '[]',
+                day INTEGER NOT NULL DEFAULT 1,
                 status TEXT NOT NULL DEFAULT 'pending',
                 created_at TEXT NOT NULL
             )
@@ -325,8 +372,9 @@ class SkillStore:
                     name, version, sha256, signature, docstring, source_code,
                     input_schema_keys, evidence, output_contract, status,
                     uses, wins, failures, tokens_saved, ms_saved,
-                    created_day, last_used_day, is_repo, last_win_tokens, last_win_ms
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    created_day, last_used_day, is_repo, last_win_tokens, last_win_ms,
+                    depth, dependencies, composite_steps
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(name) DO UPDATE SET
                     version=excluded.version,
                     sha256=excluded.sha256,
@@ -345,7 +393,10 @@ class SkillStore:
                     last_used_day=MAX(skills.last_used_day, excluded.last_used_day),
                     is_repo=excluded.is_repo,
                     last_win_tokens=excluded.last_win_tokens,
-                    last_win_ms=excluded.last_win_ms
+                    last_win_ms=excluded.last_win_ms,
+                    depth=excluded.depth,
+                    dependencies=excluded.dependencies,
+                    composite_steps=excluded.composite_steps
                 """,
                 (
                     skill.name,
@@ -368,6 +419,9 @@ class SkillStore:
                     1 if skill.is_repo else 0,
                     int(skill.last_win_tokens),
                     float(skill.last_win_ms),
+                    max(1, int(skill.depth)),
+                    json.dumps(list(skill.dependencies or [])),
+                    json.dumps(list(skill.composite_steps or [])),
                 ),
             )
             self.conn.commit()
@@ -376,6 +430,8 @@ class SkillStore:
     def _row_to_skill(row: sqlite3.Row) -> SkillRecord:
         keys = set(row.keys())
         contract_raw = row["output_contract"] if "output_contract" in keys else "[]"
+        deps_raw = row["dependencies"] if "dependencies" in keys else "[]"
+        steps_raw = row["composite_steps"] if "composite_steps" in keys else "[]"
         return SkillRecord(
             name=row["name"],
             version=row["version"],
@@ -397,6 +453,9 @@ class SkillStore:
             is_repo=bool(row["is_repo"]) if "is_repo" in keys else False,
             last_win_tokens=int(row["last_win_tokens"]) if "last_win_tokens" in keys else 0,
             last_win_ms=float(row["last_win_ms"]) if "last_win_ms" in keys else 0.0,
+            depth=int(row["depth"]) if "depth" in keys else 1,
+            dependencies=json.loads(deps_raw or "[]"),
+            composite_steps=json.loads(steps_raw or "[]"),
         )
 
     def get(self, name: str) -> Optional[SkillRecord]:
@@ -483,11 +542,71 @@ class SkillStore:
                 self.conn.rollback()
                 raise
 
+    def list_dependents(
+        self,
+        skill_name: str,
+        status: Optional[str] = "active",
+        recursive: bool = True,
+    ) -> List[SkillRecord]:
+        """Return composite skills that directly or transitively depend on `skill_name`."""
+        with self._lock:
+            candidates = self.list_skills(status=status)
+            if not recursive:
+                deps = [sk for sk in candidates if skill_name in (sk.dependencies or [])]
+                deps.sort(key=lambda s: (s.depth, s.name))
+                return deps
+            target_set = {skill_name}
+            found: Dict[str, SkillRecord] = {}
+            changed = True
+            while changed:
+                changed = False
+                for sk in candidates:
+                    if sk.name in found:
+                        continue
+                    if any(dep in target_set for dep in (sk.dependencies or [])):
+                        found[sk.name] = sk
+                        target_set.add(sk.name)
+                        changed = True
+            out = list(found.values())
+            out.sort(key=lambda s: (s.depth, s.name))
+            return out
+
     def prune_stale(self, current_day: int, expiry_days: int = 3, min_uses: int = 2) -> List[str]:
         with self._lock:
-            pruned = []
-            for sk in self.list_skills(status="active"):
-                if (current_day - sk.last_used_day) >= expiry_days and sk.uses < min_uses:
+            pruned: List[str] = []
+            # Prune highest-depth composites first so active/surviving composites protect transitive dependencies
+            all_skills = self.list_skills(status=None)
+            by_name = {s.name: s for s in all_skills}
+            active_sorted = sorted(
+                [s for s in all_skills if s.status == "active"],
+                key=lambda s: (-s.depth, s.name),
+            )
+            protected_deps: Set[str] = set()
+            roots: List[SkillRecord] = []
+            for sk in all_skills:
+                if sk.status == "quarantined":
+                    roots.append(sk)
+                    protected_deps.add(sk.name)
+
+            for sk in active_sorted:
+                is_stale = (current_day - sk.last_used_day) >= expiry_days and sk.uses < min_uses
+                if not is_stale:
+                    roots.append(sk)
+                    protected_deps.add(sk.name)
+
+            queue: List[SkillRecord] = list(roots)
+            while queue:
+                cur_sk = queue.pop(0)
+                for dep_name in cur_sk.dependencies or []:
+                    if dep_name not in protected_deps:
+                        protected_deps.add(dep_name)
+                        dep_sk = by_name.get(dep_name)
+                        if dep_sk is not None:
+                            queue.append(dep_sk)
+
+            for sk in active_sorted:
+                is_stale = (current_day - sk.last_used_day) >= expiry_days and sk.uses < min_uses
+                if is_stale and sk.name not in protected_deps:
                     self.conn.execute("UPDATE skills SET status = 'pruned' WHERE name = ?", (sk.name,))
                     pruned.append(sk.name)
             if pruned:
@@ -690,6 +809,87 @@ class SkillStore:
             self.conn.commit()
 
     # ------------------------------------------------------------------
+    # Persistent Multi-Step Execution Chain Queue (v1.3 Composite Fusion)
+    # ------------------------------------------------------------------
+    def enqueue_chain_trace(
+        self,
+        task_description: str,
+        steps: List[Dict[str, Any]],
+        sample_input: Any,
+        golden_output: Any,
+        composite_name: Optional[str] = None,
+        output_contract: Optional[List[Dict[str, Any]]] = None,
+        day: int = 1,
+    ) -> int:
+        if not isinstance(steps, list) or len(steps) < 2:
+            raise ValueError("Chain trace requires at least 2 steps")
+        norm_steps: List[Dict[str, Any]] = []
+        for idx, st in enumerate(steps):
+            if not isinstance(st, dict) or not isinstance(st.get("skill_name"), str):
+                raise ValueError(f"Chain step #{idx} must include string `skill_name`")
+            validate_skill_name(st["skill_name"])
+            raw_kw = st.get("kwargs")
+            if raw_kw is not None and not isinstance(raw_kw, dict):
+                raise ValueError(f"Chain step #{idx} `kwargs` must be a dict")
+            kw = dict(raw_kw or {})
+            norm_steps.append({"skill_name": st["skill_name"], "kwargs": kw})
+        if composite_name is not None:
+            validate_skill_name(composite_name)
+        with self._lock:
+            cur = self.conn.execute(
+                """
+                INSERT INTO execution_chains (
+                    task_description, steps_json, sample_input, golden_output,
+                    composite_name, output_contract, day, status, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)
+                """,
+                (
+                    task_description,
+                    json.dumps(norm_steps),
+                    json.dumps(sample_input),
+                    json.dumps(golden_output),
+                    composite_name,
+                    json.dumps(output_contract or []),
+                    int(day),
+                    _utc_now_iso(),
+                ),
+            )
+            self.conn.commit()
+            return int(cur.lastrowid)
+
+    def list_chain_traces(self, status: Optional[str] = "pending") -> List[ChainTraceRecord]:
+        with self._lock:
+            if status is None:
+                rows = self.conn.execute("SELECT * FROM execution_chains ORDER BY id ASC").fetchall()
+            else:
+                rows = self.conn.execute(
+                    "SELECT * FROM execution_chains WHERE status = ? ORDER BY id ASC",
+                    (status,),
+                ).fetchall()
+            return [
+                ChainTraceRecord(
+                    chain_id=r["id"],
+                    task_description=r["task_description"],
+                    steps=json.loads(r["steps_json"]),
+                    sample_input=json.loads(r["sample_input"]),
+                    golden_output=json.loads(r["golden_output"]),
+                    composite_name=r["composite_name"],
+                    output_contract=json.loads(r["output_contract"] or "[]"),
+                    day=r["day"],
+                    status=r["status"],
+                )
+                for r in rows
+            ]
+
+    def mark_chain_status(self, chain_id: int, status: str):
+        with self._lock:
+            self.conn.execute(
+                "UPDATE execution_chains SET status = ? WHERE id = ?",
+                (status, chain_id),
+            )
+            self.conn.commit()
+
+    # ------------------------------------------------------------------
     # Persistent Morning Diffs
     # ------------------------------------------------------------------
     def save_morning_diff(self, day: int, diff_dict: Dict[str, Any]):
@@ -712,9 +912,12 @@ class SkillStore:
         return "\n\n".join(parts)
 
     def export_python_module(self, path: str, status: str = "active"):
-        skills = self.list_skills(status=status)
+        skills = sorted(
+            self.list_skills(status=status),
+            key=lambda s: (s.depth, s.name),
+        )
         lines = [
-            '"""Auto-compiled & verified Python skills exported by SleepBrain v1.2 SkillStore."""',
+            '"""Auto-compiled & verified Python skills exported by SleepBrain v1.3 SkillStore."""',
             "",
             "import ast",
             "import collections",
@@ -729,7 +932,10 @@ class SkillStore:
             "",
         ]
         for sk in skills:
-            lines.append(f"# Skill: {sk.name} v{sk.version} (sha256={sk.sha256}, uses={sk.uses}, wins={sk.wins})")
+            dep_tag = f", deps={sk.dependencies}" if sk.dependencies else ""
+            lines.append(
+                f"# Skill: {sk.name} v{sk.version} (depth={sk.depth}{dep_tag}, sha256={sk.sha256}, uses={sk.uses}, wins={sk.wins})"
+            )
             lines.append(sk.source_code.rstrip())
             lines.append("")
 
@@ -771,7 +977,8 @@ class SkillRetriever:
 
     @staticmethod
     def _doc_tokens(skill: SkillRecord) -> List[str]:
-        blob = f"{skill.name} {skill.name} {skill.signature} {skill.docstring} {' '.join(skill.input_schema_keys)}"
+        dep_txt = " ".join(skill.dependencies or [])
+        blob = f"{skill.name} {skill.name} {skill.signature} {skill.docstring} {' '.join(skill.input_schema_keys)} {dep_txt}"
         return _tokenize(blob)
 
     @classmethod

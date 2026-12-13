@@ -94,14 +94,49 @@ CORE_MCP_TOOLS: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "sleepbrain_record_chain",
+        "description": "Record a verified multi-step tool sequence (skill_A -> skill_B -> ...) for overnight Sleep composite fusion.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "task_description": {"type": "string"},
+                "steps": {"type": "array", "items": {"type": "object"}},
+                "sample_input": {"type": ["array", "object"]},
+                "golden_output": {},
+                "composite_name": {"type": "string"},
+                "output_contract": {"type": "array", "items": {"type": "object"}},
+                "day": {"type": "integer"},
+            },
+            "required": ["task_description", "steps", "sample_input", "golden_output"],
+        },
+    },
+    {
+        "name": "sleepbrain_route_task",
+        "description": "Autonomous Cost-Router: match and run composite or chained local tools in <100ms at 0 LLM tokens, or report uncovered/drifted steps for LLM escalation.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "task_description": {"type": "string"},
+                "sample_input": {"type": ["array", "object"]},
+                "output_contract": {"type": "array", "items": {"type": "object"}},
+                "day": {"type": "integer"},
+                "execute": {"type": "boolean", "default": True},
+                "auto_record": {"type": "boolean", "default": True},
+                "composite_name_hint": {"type": "string"},
+            },
+            "required": ["task_description", "sample_input"],
+        },
+    },
+    {
         "name": "sleepbrain_dream_now",
-        "description": "Run offline Sleep compilation, self-healing, and pruning right now; returns Morning Diff.",
+        "description": "Run offline Sleep compilation, composite fusion, self-healing, and pruning right now; returns Morning Diff.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "day": {"type": "integer"},
                 "expiry_days": {"type": "integer", "default": 3},
                 "min_uses": {"type": "integer", "default": 2},
+                "min_chain_occurrences": {"type": "integer", "default": 2},
             },
         },
     },
@@ -161,7 +196,7 @@ class SleepBrainMCPServer:
             if method == "initialize":
                 result = {
                     "protocolVersion": "2024-11-05",
-                    "serverInfo": {"name": "sleepbrain-mcp", "version": "1.2.0"},
+                    "serverInfo": {"name": "sleepbrain-mcp", "version": "1.3.0"},
                     "capabilities": {
                         "tools": {"listChanged": True},
                         "resources": {"listChanged": False},
@@ -254,14 +289,18 @@ class SleepBrainMCPServer:
         if uri == "sleepbrain://skill_store/stats":
             all_skills = self.engine.store.list_skills(status=None)
             pending_drift = self.engine.store.list_drift_events(status="pending")
+            pending_chains = self.engine.store.list_chain_traces(status="pending")
             payload = {
                 "current_day": self.engine.store.get_current_day(default=1),
                 "pending_traces": len(self.engine.store.list_pending_traces(status="pending")),
+                "pending_chains": len(pending_chains),
                 "pending_drift_events": len(pending_drift),
                 "skills": [
                     {
                         "name": s.name,
                         "version": s.version,
+                        "depth": s.depth,
+                        "dependencies": s.dependencies,
                         "status": s.status,
                         "uses": s.uses,
                         "wins": s.wins,
@@ -302,6 +341,68 @@ class SleepBrainMCPServer:
             pending_count = len(self.engine.store.list_pending_traces(status="pending"))
             payload = {"recorded": True, "pending_traces": pending_count}
 
+        elif name == "sleepbrain_record_chain":
+            if not isinstance(args.get("task_description"), str):
+                raise ValueError("`task_description` must be a string")
+            if not isinstance(args.get("steps"), list) or len(args["steps"]) < 2:
+                raise ValueError("`steps` must be a list of at least 2 step dicts")
+            if "sample_input" not in args or "golden_output" not in args:
+                raise ValueError("Missing `sample_input` or `golden_output`")
+            raw_day = args.get("day")
+            if raw_day is not None and (isinstance(raw_day, bool) or not isinstance(raw_day, int)):
+                raise ValueError("`day` must be an integer")
+            if args.get("composite_name") is not None and not isinstance(args.get("composite_name"), str):
+                raise ValueError("`composite_name` must be a string")
+            if args.get("output_contract") is not None:
+                ok_c, msg_c = validate_contract(args["output_contract"])
+                if not ok_c:
+                    raise ValueError(f"Invalid `output_contract`: {msg_c}")
+            cid = self.engine.record_chain_trace(
+                task_description=args["task_description"],
+                steps=args["steps"],
+                sample_input=args["sample_input"],
+                golden_output=args["golden_output"],
+                composite_name=args.get("composite_name"),
+                output_contract=args.get("output_contract"),
+                day=raw_day,
+            )
+            pending_chains = len(self.engine.store.list_chain_traces(status="pending"))
+            payload = {"recorded": True, "chain_id": cid, "pending_chains": pending_chains}
+
+        elif name == "sleepbrain_route_task":
+            if not isinstance(args.get("task_description"), str):
+                raise ValueError("`task_description` must be a string")
+            if "sample_input" not in args or not isinstance(args["sample_input"], (list, dict)):
+                raise ValueError("`sample_input` must be a list or object")
+            raw_day = args.get("day")
+            if raw_day is not None and (isinstance(raw_day, bool) or not isinstance(raw_day, int)):
+                raise ValueError("`day` must be an integer")
+            execute = args.get("execute", True)
+            if not isinstance(execute, bool):
+                raise ValueError("`execute` must be a boolean")
+            auto_record = args.get("auto_record", True)
+            if not isinstance(auto_record, bool):
+                raise ValueError("`auto_record` must be a boolean")
+            contract_val = args.get("output_contract")
+            if contract_val is not None:
+                ok_c, msg_c = validate_contract(contract_val)
+                if not ok_c:
+                    raise ValueError(f"Invalid `output_contract`: {msg_c}")
+            if not execute:
+                payload = self.engine.plan_route(args["task_description"], args["sample_input"])
+            else:
+                payload = self.engine.route_and_run(
+                    task_description=args["task_description"],
+                    sample_input=args["sample_input"],
+                    llm_fn=None,
+                    output_contract=contract_val,
+                    day=raw_day,
+                    auto_record=auto_record,
+                    composite_name_hint=args.get("composite_name_hint"),
+                )
+                if payload.get("quarantined_skills"):
+                    self._queue_list_changed_if_ready()
+
         elif name == "sleepbrain_retrieve_skills":
             if not isinstance(args.get("task_description"), str):
                 raise ValueError("`task_description` must be a string")
@@ -309,14 +410,9 @@ class SleepBrainMCPServer:
             if isk is not None and (not isinstance(isk, list) or not all(isinstance(x, str) for x in isk)):
                 raise ValueError("`input_schema_keys` must be a list of strings")
             raw_top_k = args.get("top_k", 3)
-            if isinstance(raw_top_k, bool):
+            if isinstance(raw_top_k, bool) or not isinstance(raw_top_k, int) or raw_top_k < 1:
                 raise ValueError("`top_k` must be a positive integer (>= 1)")
-            try:
-                top_k_val = int(raw_top_k)
-            except (TypeError, ValueError):
-                raise ValueError("`top_k` must be a positive integer (>= 1)")
-            if top_k_val < 1:
-                raise ValueError("`top_k` must be a positive integer (>= 1)")
+            top_k_val = raw_top_k
             hits = self.engine.retrieve(
                 task_description=args["task_description"],
                 input_schema_keys=isk,
@@ -328,6 +424,8 @@ class SleepBrainMCPServer:
                         "name": f"skill:{sk.name}",
                         "skill_name": sk.name,
                         "version": sk.version,
+                        "depth": sk.depth,
+                        "dependencies": sk.dependencies,
                         "signature": sk.signature,
                         "docstring": sk.docstring,
                         "score": sc,
@@ -344,7 +442,8 @@ class SleepBrainMCPServer:
             input_kwargs = args.get("input_kwargs")
             if input_kwargs is not None and not isinstance(input_kwargs, dict):
                 raise ValueError("`input_kwargs` must be an object")
-            if isinstance(args.get("day"), bool):
+            raw_day = args.get("day")
+            if raw_day is not None and (isinstance(raw_day, bool) or not isinstance(raw_day, int)):
                 raise ValueError("`day` must be an integer")
             has_exp = "expected_output" in args
             ev_id = self.engine.report_drift(
@@ -355,7 +454,7 @@ class SleepBrainMCPServer:
                 fixed_code=args.get("fixed_code"),
                 expected_output=args.get("expected_output"),
                 has_expected_output=has_exp,
-                day=int(args["day"]) if args.get("day") is not None else None,
+                day=raw_day,
             )
             self._queue_list_changed_if_ready()
             payload = {"quarantined": True, "skill_name": args["skill_name"], "event_id": ev_id}
@@ -373,16 +472,29 @@ class SleepBrainMCPServer:
             payload = {"attached": attached, "skill_name": args["skill_name"]}
 
         elif name == "sleepbrain_dream_now":
-            if isinstance(args.get("day"), bool) or isinstance(args.get("expiry_days"), bool) or isinstance(args.get("min_uses"), bool):
-                raise ValueError("`day`, `expiry_days`, and `min_uses` must be integers")
+            def _req_int(field: str, default: Optional[int] = None, min_val: Optional[int] = None) -> Optional[int]:
+                val = args.get(field, default)
+                if val is None:
+                    return None
+                if isinstance(val, bool) or not isinstance(val, int):
+                    raise ValueError(f"`{field}` must be an integer")
+                if min_val is not None and val < min_val:
+                    raise ValueError(f"`{field}` must be >= {min_val}")
+                return val
+
+            day_opt = _req_int("day", default=None)
+            exp_val = _req_int("expiry_days", default=3, min_val=0)
+            mu_val = _req_int("min_uses", default=2, min_val=1)
+            mco_val = _req_int("min_chain_occurrences", default=2, min_val=1)
             cur_day = self.engine.store.get_current_day(default=1)
-            day = int(args["day"]) if args.get("day") is not None else cur_day
+            day = day_opt if day_opt is not None else cur_day
             diff = self.engine.sleep(
                 day=day,
-                expiry_days=int(args.get("expiry_days", 3)),
-                min_uses=int(args.get("min_uses", 2)),
+                expiry_days=exp_val,
+                min_uses=mu_val,
+                min_chain_occurrences=mco_val,
             )
-            tools_changed = bool(diff.compiled or diff.healed or diff.pruned or diff.quarantined)
+            tools_changed = bool(diff.compiled or diff.fused or diff.healed or diff.pruned or diff.quarantined)
             if tools_changed:
                 self._queue_list_changed_if_ready()
             payload = {
@@ -402,6 +514,7 @@ class SleepBrainMCPServer:
                 "active_skills": [s.name for s in active],
                 "quarantined_skills": [s.name for s in quarantined],
                 "pruned_skills": [s.name for s in pruned],
+                "pending_chains": len(self.engine.store.list_chain_traces(status="pending")),
                 "pending_drift_events": len(self.engine.store.list_drift_events(status="pending")),
                 "total_tokens_saved": sum(s.tokens_saved for s in all_skills),
                 "total_ms_saved": round(sum(s.ms_saved for s in all_skills), 1),
@@ -458,9 +571,10 @@ class SleepBrainMCPServer:
                     elif not isinstance(v, type(dflt)):
                         raise ValueError(f"Keyword `{k}` must be {type(dflt).__name__}")
 
-            if isinstance(args.get("day"), bool):
+            raw_day = args.get("day")
+            if raw_day is not None and (isinstance(raw_day, bool) or not isinstance(raw_day, int)):
                 raise ValueError("`day` must be an integer")
-            day_val = int(args["day"]) if args.get("day") is not None else None
+            day_val = raw_day
             contract_val = args.get("contract")
             if contract_val is not None:
                 ok_cs, msg_cs = validate_contract(contract_val)
@@ -525,8 +639,11 @@ class SleepBrainMCPServer:
                 if not line:
                     continue
                 try:
-                    req = json.loads(line)
-                except json.JSONDecodeError:
+                    def _reject_nonfinite(tok: str):
+                        raise ValueError(f"Non-standard JSON constant not allowed: {tok}")
+
+                    req = json.loads(line, parse_constant=_reject_nonfinite)
+                except (json.JSONDecodeError, ValueError):
                     err_resp = {
                         "jsonrpc": "2.0",
                         "id": None,

@@ -49,19 +49,32 @@ MAX_REGEX_LEN = 256
 
 def extract_default_kwargs(source_code: str, fn_name: str) -> Dict[str, Any]:
     """Inspect a skill function AST for literal keyword defaults."""
+    def _const_val(node: Optional[ast.AST]) -> Tuple[bool, Any]:
+        if node is None:
+            return False, None
+        try:
+            return True, ast.literal_eval(node)
+        except Exception:
+            return False, None
+
     try:
         tree = ast.parse(source_code)
     except SyntaxError:
         return {}
     for node in tree.body:
         if isinstance(node, ast.FunctionDef) and node.name == fn_name:
-            args_list = node.args.args
-            defs = node.args.defaults
-            offset = len(args_list) - len(defs)
             out: Dict[str, Any] = {}
-            for arg, dflt in zip(args_list[offset:], defs):
-                if isinstance(dflt, ast.Constant):
-                    out[arg.arg] = dflt.value
+            pos = list(node.args.posonlyargs) + list(node.args.args)
+            defs = list(node.args.defaults)
+            offset = len(pos) - len(defs)
+            for arg, dflt in zip(pos[offset:], defs):
+                ok_c, val = _const_val(dflt)
+                if ok_c:
+                    out[arg.arg] = val
+            for arg, dflt in zip(node.args.kwonlyargs, node.args.kw_defaults):
+                ok_c, val = _const_val(dflt)
+                if ok_c:
+                    out[arg.arg] = val
             return out
     return {}
 

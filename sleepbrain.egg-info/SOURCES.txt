@@ -4,6 +4,7 @@ sleepbrain/__init__.py
 sleepbrain/brain.py
 sleepbrain/cli.py
 sleepbrain/compiler.py
+sleepbrain/composite.py
 sleepbrain/contracts.py
 sleepbrain/data_workflow.py
 sleepbrain/demo.py
@@ -25,6 +26,7 @@ sleepbrain/repo_pr_agent.py
 sleepbrain/repo_pr_benchmark.py
 sleepbrain/repo_synthesizer.py
 sleepbrain/repo_workflow.py
+sleepbrain/router.py
 sleepbrain/sandbox.py
 sleepbrain/sdk.py
 sleepbrain/skill_store.py
@@ -48,6 +50,7 @@ tests/test_v10_day4_finale.py
 tests/test_v10_repo_pr.py
 tests/test_v11_surgical_and_github.py
 tests/test_v12_mcp_self_heal.py
+tests/test_v13_composite_router.py
 tests/test_v6_workflows.py
 tests/test_v7_persistent.py
 tests/test_v8_repo_and_schema_gate.py

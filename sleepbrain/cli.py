@@ -237,6 +237,72 @@ def cmd_bench():
         )
         v12_rtt_ms = round(sum(mc3.call_latencies_ms + mc4.call_latencies_ms) / max(1, len(mc3.call_latencies_ms + mc4.call_latencies_ms)), 1)
 
+    # Domain 8: v1.3 Composite Skill Chaining, Dependency-Cascade Self-Heal & Cost-Router
+    from sleepbrain.sdk import SleepBrainEngine
+    with tempfile.TemporaryDirectory() as v13_ws:
+        sb13 = SleepBrainEngine(workspace_dir=v13_ws)
+        try:
+            sk_int = (
+                "def solve(rows):\n"
+                "    out = []\n"
+                "    for r in rows:\n"
+                "        nr = dict(r)\n"
+                "        nr['val'] = int(str(nr['val']).strip())\n"
+                "        out.append(nr)\n"
+                "    return out\n"
+            )
+            sk_tag = (
+                "def solve(rows):\n"
+                "    out = []\n"
+                "    for r in rows:\n"
+                "        nr = dict(r)\n"
+                "        nr['tag'] = str(nr['tag']).strip().lower()\n"
+                "        out.append(nr)\n"
+                "    return out\n"
+            )
+            sk_int_v2 = (
+                "def solve(rows):\n"
+                "    out = []\n"
+                "    for r in rows:\n"
+                "        nr = dict(r)\n"
+                "        nr['val'] = int(str(nr['val']).replace(',', '').strip())\n"
+                "        out.append(nr)\n"
+                "    return out\n"
+            )
+            sb13.record_trace("Parse integer count field", sk_int, [{"id": 1, "val": " 12 "}], [{"id": 1, "val": 12}], skill_name="v13_int")
+            sb13.record_trace("Lowercase normalized category label", sk_tag, [{"id": 1, "tag": " OPS "}], [{"id": 1, "tag": "ops"}], skill_name="v13_tag")
+            sb13.sleep(day=1)
+            sample = [{"id": 1, "units": " 40 ", "dept": " SALES "}]
+            steps = [
+                {"skill_name": "v13_int", "kwargs": {"field": "units"}},
+                {"skill_name": "v13_tag", "kwargs": {"field": "dept"}},
+            ]
+            golden = [{"id": 1, "units": 40, "dept": "sales"}]
+            sb13.record_chain_trace("Parse units integer and normalize dept label", steps, sample, golden, composite_name="v13_clean_units_dept", day=2)
+            sb13.record_chain_trace("Parse units integer and normalize dept label", steps, sample, golden, composite_name="v13_clean_units_dept", day=2)
+            d2_diff = sb13.sleep(day=2)
+            t_hit0 = time.perf_counter()
+            r_comp = sb13.route_and_run("Parse units integer and normalize dept label", [{"id": 2, "units": " 99 ", "dept": " ENG "}], day=3)
+            v13_rtt_ms = round((time.perf_counter() - t_hit0) * 1000.0, 2)
+            sb13.report_drift("v13_int", "comma_int_format", [{"id": 3, "val": "1,250"}], fixed_code=sk_int_v2, expected_output=[{"id": 3, "val": 1250}], day=3)
+            comp_quarantined = (sb13.store.get("v13_clean_units_dept").status == "quarantined")
+            d3_diff = sb13.sleep(day=3)
+            r_v2 = sb13.route_and_run("Parse units integer and normalize dept label", [{"id": 4, "units": "2,500", "dept": " HR "}], day=4)
+            v13_ok = bool(
+                "v13_clean_units_dept" in d2_diff.fused
+                and r_comp["ok"]
+                and r_comp["routed_via"] == "composite_hit"
+                and r_comp["value"] == [{"id": 2, "units": 99, "dept": "eng"}]
+                and comp_quarantined
+                and "v13_int" in d3_diff.healed
+                and "v13_clean_units_dept" in d3_diff.healed
+                and r_v2["ok"]
+                and r_v2["routed_via"] == "composite_hit"
+                and r_v2["value"] == [{"id": 4, "units": 2500, "dept": "hr"}]
+            )
+        finally:
+            sb13.close()
+
     for row in (r_data, r_ops, r_repo):
         print(
             f"{row['name']:26s} | Raw/Notes: {row['raw_pct']:5.1f}% -> "
@@ -265,6 +331,11 @@ def cmd_bench():
         f"Quarantine->v2 Heal: {v12_mcp_ok} | "
         f"Avg Stdio RTT: {v12_rtt_ms}ms"
     )
+    print(
+        f"{'Composite Chain & Router':26s} | Auto-Fuse + Cascade | "
+        f"Cascade->v2 ReFuse: {v13_ok} | "
+        f"Composite Route: {v13_rtt_ms}ms"
+    )
     print("=" * 78)
     print(f"Verified on-disk Python compilation: {py_ok} | Completed in {time.time() - t0:.2f}s")
 
@@ -274,12 +345,23 @@ def cmd_mcp(workspace: str):
     SleepBrainMCPServer(workspace_dir=workspace).serve_stdio()
 
 
-def cmd_sleep(workspace: str, day: int | None = None, expiry_days: int = 3, min_uses: int = 2):
+def cmd_sleep(
+    workspace: str,
+    day: int | None = None,
+    expiry_days: int = 3,
+    min_uses: int = 2,
+    min_chain_occurrences: int = 2,
+):
     from sleepbrain.sdk import SleepBrainEngine
     sb = SleepBrainEngine(workspace_dir=workspace)
     try:
         eff_day = day if day is not None else sb.store.get_current_day(default=1)
-        diff = sb.sleep(day=eff_day, expiry_days=expiry_days, min_uses=min_uses)
+        diff = sb.sleep(
+            day=eff_day,
+            expiry_days=expiry_days,
+            min_uses=min_uses,
+            min_chain_occurrences=min_chain_occurrences,
+        )
         print(diff.plain_english())
     finally:
         sb.close()
@@ -356,7 +438,7 @@ def cmd_replay(
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="sleepbrain", description="SleepBrain v1.2 — Local Self-Healing Auto-Automation Compiler")
+    parser = argparse.ArgumentParser(prog="sleepbrain", description="SleepBrain v1.3 — Local Self-Healing Auto-Automation Compiler & Cost-Router")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("bench", help="Run the cross-domain Code-Compiling Sleep benchmark suite")
     p_mcp = sub.add_parser("mcp", help="Start the zero-dependency local MCP server on stdio")
@@ -366,6 +448,7 @@ def main(argv=None):
     p_sl.add_argument("--day", type=int, default=None, help="Logical day number")
     p_sl.add_argument("--expiry-days", type=int, default=3, help="Prune unused skills older than N days")
     p_sl.add_argument("--min-uses", type=int, default=2, help="Minimum uses to keep a skill from pruning")
+    p_sl.add_argument("--min-chain-occurrences", type=int, default=2, help="Minimum repeated chain traces to fuse into a composite skill")
     p_sk = sub.add_parser("skills", help="List all Sleep-compiled skills in the local store")
     p_sk.add_argument("--workspace", default=".sleepbrain", help="Workspace directory for SQLite skill store")
     p_demo = sub.add_parser("demo", help="Run the 6-act self-healing skill compiler terminal showdown")
@@ -387,7 +470,13 @@ def main(argv=None):
     elif args.command == "mcp":
         cmd_mcp(args.workspace)
     elif args.command == "sleep":
-        cmd_sleep(args.workspace, day=args.day, expiry_days=args.expiry_days, min_uses=args.min_uses)
+        cmd_sleep(
+            args.workspace,
+            day=args.day,
+            expiry_days=args.expiry_days,
+            min_uses=args.min_uses,
+            min_chain_occurrences=args.min_chain_occurrences,
+        )
     elif args.command == "skills":
         cmd_skills(args.workspace)
     elif args.command == "demo":

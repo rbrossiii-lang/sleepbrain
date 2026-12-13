@@ -36,7 +36,7 @@ class MCPStdioClient:
         server_cmd: Optional[Sequence[str]] = None,
         timeout_s: float = 10.0,
         client_name: str = "sleepbrain-mcp-client",
-        client_version: str = "1.2.0",
+        client_version: str = "1.3.0",
     ):
         self.workspace_dir = workspace_dir
         self.server_cmd = list(
@@ -324,11 +324,70 @@ class MCPStdioClient:
             },
         )
 
-    def dream_now(self, day: int = 1, expiry_days: int = 3, min_uses: int = 2) -> Dict[str, Any]:
+    def dream_now(
+        self,
+        day: int = 1,
+        expiry_days: int = 3,
+        min_uses: int = 2,
+        min_chain_occurrences: int = 2,
+    ) -> Dict[str, Any]:
         return self.call_tool(
             "sleepbrain_dream_now",
-            {"day": day, "expiry_days": expiry_days, "min_uses": min_uses},
+            {
+                "day": day,
+                "expiry_days": expiry_days,
+                "min_uses": min_uses,
+                "min_chain_occurrences": min_chain_occurrences,
+            },
         )
+
+    def record_chain(
+        self,
+        task_description: str,
+        steps: List[Dict[str, Any]],
+        sample_input: Any,
+        golden_output: Any,
+        composite_name: Optional[str] = None,
+        output_contract: Optional[List[Dict[str, Any]]] = None,
+        day: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        args: Dict[str, Any] = {
+            "task_description": task_description,
+            "steps": steps,
+            "sample_input": sample_input,
+            "golden_output": golden_output,
+        }
+        if composite_name is not None:
+            args["composite_name"] = composite_name
+        if output_contract is not None:
+            args["output_contract"] = output_contract
+        if day is not None:
+            args["day"] = day
+        return self.call_tool("sleepbrain_record_chain", args)
+
+    def route_task(
+        self,
+        task_description: str,
+        sample_input: Any,
+        output_contract: Optional[List[Dict[str, Any]]] = None,
+        day: Optional[int] = None,
+        execute: bool = True,
+        auto_record: bool = True,
+        composite_name_hint: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        args: Dict[str, Any] = {
+            "task_description": task_description,
+            "sample_input": sample_input,
+            "execute": execute,
+            "auto_record": auto_record,
+        }
+        if output_contract is not None:
+            args["output_contract"] = output_contract
+        if day is not None:
+            args["day"] = day
+        if composite_name_hint is not None:
+            args["composite_name_hint"] = composite_name_hint
+        return self.call_tool("sleepbrain_route_task", args)
 
     def morning_diff(self) -> Dict[str, Any]:
         return self.call_tool("sleepbrain_morning_diff", {})

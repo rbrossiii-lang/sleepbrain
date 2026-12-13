@@ -45,6 +45,7 @@ class DriftEvent:
 class MorningDiff:
     day: int
     compiled: List[str] = field(default_factory=list)
+    fused: List[str] = field(default_factory=list)
     healed: List[str] = field(default_factory=list)
     quarantined: List[str] = field(default_factory=list)
     pruned: List[str] = field(default_factory=list)
@@ -57,9 +58,11 @@ class MorningDiff:
         return asdict(self)
 
     def plain_english(self) -> str:
+        fused_part = f"{len(self.fused)} composite tools fused, " if self.fused else ""
         return (
             f"Morning Diff (Day {self.day}): "
             f"{len(self.compiled)} new tools compiled, "
+            f"{fused_part}"
             f"{len(self.healed)} drifted tools self-healed, "
             f"{len(self.quarantined)} quarantined, "
             f"{len(self.pruned)} stale tools pruned "
@@ -201,6 +204,8 @@ class DriftGuard:
 
         drift_reason = None
         if not res.ok:
+            if str(res.error).startswith("SerializationError"):
+                return False, None, f"Invalid input ({res.error})"
             drift_reason = f"Runtime failure under Execution Shift: {res.error}"
         elif contract_fn is not None:
             try:
@@ -243,6 +248,14 @@ class DriftGuard:
         )
         return True, res.value, "ok"
 
+    def _cascade_quarantine_dependents(self, skill_name: str, day: int, reason: str) -> List[str]:
+        """Immediately quarantine any active composite tools depending on a drifted skill."""
+        cascaded: List[str] = []
+        for dep in self.store.list_dependents(skill_name, status="active", recursive=True):
+            self.store.set_status(dep.name, "quarantined")
+            cascaded.append(dep.name)
+        return cascaded
+
     def _record_quarantine(
         self,
         skill_name: str,
@@ -281,6 +294,7 @@ class DriftGuard:
                 event_id=ev_id,
             )
         )
+        self._cascade_quarantine_dependents(skill_name, day=day, reason=reason)
         return ev_id
 
     def report_drift(
@@ -311,13 +325,15 @@ class DriftGuard:
         if skill.last_win_tokens > 0 or skill.last_win_ms > 0.0:
             reverted = self.store.revert_last_win_to_failure(skill_name, eff_day)
 
-        if fixed_code is not None and has_expected_output:
+        eff_has_exp = bool(has_expected_output or (expected_output is not None))
+        if fixed_code is not None and eff_has_exp:
             pending_unfixed = [
                 e for e in self.store.list_drift_events(status="pending")
                 if e.skill_name == skill_name and e.healed_wake_code is None
             ]
             if pending_unfixed:
                 self.store.set_status(skill_name, "quarantined")
+                self._cascade_quarantine_dependents(skill_name, day=eff_day, reason=reason)
                 self.attach_fallback_fix(skill_name, fixed_code, expected_output)
                 return int(pending_unfixed[-1].event_id or 0)
 
@@ -329,7 +345,7 @@ class DriftGuard:
             input_kwargs=input_kwargs or {},
             healed_wake_code=fixed_code,
             expected_output=expected_output,
-            has_expected_output=has_expected_output,
+            has_expected_output=eff_has_exp,
             record_failure_outcome=not reverted,
         )
 
@@ -363,8 +379,10 @@ class SelfHealingSleep:
     Overnight Sleep Consolidation + Self-Healing Engine:
       1. Heals quarantined skills using fallback fixes verified against BOTH new
          drift evidence AND non-conflicting prior Replayable Evidence (0 regressions!).
-      2. Preserves accumulated usage/token/latency telemetry across version upgrades.
-      3. Prunes stale unused tools and persists `MorningDiff`.
+      2. Re-fuses and re-verifies dependent composite skills whenever constituent
+         dependencies upgrade (`v1 -> v2`), resolving cascaded quarantines cleanly.
+      3. Preserves accumulated usage/token/latency telemetry across version upgrades.
+      4. Prunes stale unused tools (dependency-safe) and persists `MorningDiff`.
     """
 
     def __init__(self, store: SkillStore, guard: DriftGuard, synthesizer: LLMSkillSynthesizer):
@@ -372,7 +390,13 @@ class SelfHealingSleep:
         self.guard = guard
         self.synthesizer = synthesizer
 
-    def run_sleep(self, day: int, expiry_days: int = 3, min_uses: int = 2) -> MorningDiff:
+    def run_sleep(
+        self,
+        day: int,
+        expiry_days: int = 3,
+        min_uses: int = 2,
+        skip_prune: bool = False,
+    ) -> MorningDiff:
         self.store.set_current_day(day)
         diff = MorningDiff(day=day)
         quarantined_names = [s.name for s in self.store.list_skills(status="quarantined")]
@@ -398,6 +422,14 @@ class SelfHealingSleep:
             if ev.event_id is None:
                 events_to_process.append(ev)
 
+        # Process Depth-1 atomic skills before Depth-2+ composites
+        def _ev_depth(ev_item: DriftEvent) -> Tuple[int, str]:
+            sk = self.store.get(ev_item.skill_name)
+            return (sk.depth if sk else 99, ev_item.skill_name)
+
+        events_to_process.sort(key=_ev_depth)
+
+        healed_set: Set[str] = set()
         remaining_queue: List[DriftEvent] = []
         for ev in events_to_process:
             has_exp = ev.has_expected_output or (ev.expected_output is not None)
@@ -576,18 +608,136 @@ class SelfHealingSleep:
             healed_rec.is_repo = is_repo_skill
             healed_rec.last_win_tokens = 0
             healed_rec.last_win_ms = 0.0
+            healed_rec.depth = old_skill.depth
+            healed_rec.dependencies = list(old_skill.dependencies)
+            if old_skill.depth >= 2:
+                refreshed_steps = []
+                for sm in old_skill.composite_steps:
+                    if isinstance(sm, dict):
+                        sc = dict(sm)
+                        dep_r = self.store.get(str(sc.get("skill", "")))
+                        if dep_r is not None:
+                            sc["version"] = dep_r.version
+                        refreshed_steps.append(sc)
+                healed_rec.composite_steps = refreshed_steps
+            else:
+                healed_rec.composite_steps = []
             self.store.upsert(healed_rec)
             self.store.resolve_skill_pending_drift_events(old_skill.name, status="resolved")
             remaining_queue = [r for r in remaining_queue if r.skill_name != old_skill.name]
+            healed_set.add(healed_rec.name)
             diff.healed.append(healed_rec.name)
 
-        self.guard.drift_queue = remaining_queue
-        diff.pruned = self.store.prune_stale(current_day=day, expiry_days=expiry_days, min_uses=min_uses)
+        # Dependency-Aware Composite Re-Fusion Pass (topological depth ASC: Depth 2 -> Depth 3 -> ...)
+        from sleepbrain.composite import CompositeSkillSynthesizer
+        comp_synth = CompositeSkillSynthesizer(self.store, timeout_s=self.guard.timeout_s)
+        composites = sorted(
+            [s for s in self.store.list_skills(status=None) if s.depth >= 2 and s.status != "pruned" and s.composite_steps],
+            key=lambda s: (s.depth, s.name),
+        )
+        for comp in composites:
+            if comp.name in healed_set:
+                continue
+            if any(not isinstance(sm, dict) for sm in comp.composite_steps):
+                self.store.set_status(comp.name, "quarantined")
+                self.guard._cascade_quarantine_dependents(comp.name, day=day, reason="corrupted_composite_steps")
+                continue
+            dep_records: List[SkillRecord] = []
+            all_deps_active = True
+            dep_changed = False
+            for st_meta in comp.composite_steps:
+                dname = st_meta.get("skill", "")
+                drec = self.store.get(dname)
+                if drec is None or drec.status != "active":
+                    all_deps_active = False
+                    break
+                dep_records.append(drec)
+                if dname in healed_set or drec.version != st_meta.get("version"):
+                    dep_changed = True
+            if not all_deps_active or not dep_changed:
+                continue
 
-        active = self.store.list_skills(status="active")
-        all_skills = self.store.list_skills(status=None)
-        diff.active_skills = len(active)
-        diff.total_tokens_saved = sum(s.tokens_saved for s in all_skills)
-        diff.total_ms_saved = round(sum(s.ms_saved for s in all_skills), 1)
-        self.store.save_morning_diff(day, diff.to_dict())
+            comp_pending = [ev for ev in remaining_queue if ev.skill_name == comp.name]
+            extra_ev: List[EvidenceCase] = []
+            probe_events: List[DriftEvent] = []
+            for ev in comp_pending:
+                if ev.has_expected_output or ev.expected_output is not None:
+                    extra_ev.append(
+                        EvidenceCase(
+                            input_args=ev.input_args,
+                            input_kwargs=ev.input_kwargs,
+                            expected_output=ev.expected_output,
+                            source="drift_heal",
+                        )
+                    )
+                else:
+                    probe_events.append(ev)
+
+            healed_comp, _ = comp_synth.refuse_from_dependencies(
+                comp,
+                day=day,
+                extra_evidence=extra_ev,
+            )
+            if healed_comp is None:
+                self.store.set_status(comp.name, "quarantined")
+                self.guard._cascade_quarantine_dependents(comp.name, day=day, reason="parent_composite_refusion_failed")
+                continue
+
+            # Also verify any runtime/contract failure inputs that lacked explicit golden_output
+            probes_ok = True
+            comp_defaults = _extract_ast_defaults(healed_comp.source_code, healed_comp.name)
+            allowed_comp_kw = _allowed_kwarg_names(healed_comp.source_code, healed_comp.name)
+            for pev in probe_events:
+                p_kw = {k: v for k, v in (pev.input_kwargs or {}).items() if k in allowed_comp_kw}
+                if healed_comp.is_repo and pev.input_args and isinstance(pev.input_args[0], dict):
+                    pr = SubprocessSandbox.run_repo(
+                        code=healed_comp.source_code,
+                        fn_name=healed_comp.name,
+                        files=pev.input_args[0],
+                        kwargs=p_kw,
+                        timeout_s=self.guard.timeout_s,
+                    )
+                else:
+                    pr = SubprocessSandbox.run(
+                        code=healed_comp.source_code,
+                        fn_name=healed_comp.name,
+                        args=tuple(pev.input_args),
+                        kwargs=p_kw,
+                        timeout_s=self.guard.timeout_s,
+                    )
+                if not pr.ok:
+                    probes_ok = False
+                    break
+                if healed_comp.output_contract:
+                    ok_pc, _ = evaluate_contract(
+                        healed_comp.output_contract,
+                        pr.value,
+                        input_args=tuple(pev.input_args),
+                        call_kwargs=p_kw,
+                        default_kwargs=comp_defaults,
+                    )
+                    if not ok_pc:
+                        probes_ok = False
+                        break
+
+            if not probes_ok:
+                self.store.set_status(comp.name, "quarantined")
+                self.guard._cascade_quarantine_dependents(comp.name, day=day, reason="parent_composite_probe_failed")
+                continue
+
+            self.store.upsert(healed_comp)
+            self.store.resolve_skill_pending_drift_events(comp.name, status="resolved")
+            remaining_queue = [r for r in remaining_queue if r.skill_name != comp.name]
+            healed_set.add(healed_comp.name)
+            diff.healed.append(healed_comp.name)
+
+        self.guard.drift_queue = remaining_queue
+        if not skip_prune:
+            diff.pruned = self.store.prune_stale(current_day=day, expiry_days=expiry_days, min_uses=min_uses)
+            active = self.store.list_skills(status="active")
+            all_skills = self.store.list_skills(status=None)
+            diff.active_skills = len(active)
+            diff.total_tokens_saved = sum(s.tokens_saved for s in all_skills)
+            diff.total_ms_saved = round(sum(s.ms_saved for s in all_skills), 1)
+            self.store.save_morning_diff(day, diff.to_dict())
         return diff

@@ -1,6 +1,6 @@
 Metadata-Version: 2.4
 Name: sleepbrain
-Version: 1.2.0
+Version: 1.3.0
 Summary: Persistent self-compiling AI agent engine: Verify-First + Executable Code-Compiling Sleep
 Requires-Python: >=3.9
 Description-Content-Type: text/markdown
@@ -11,7 +11,7 @@ Provides-Extra: minigrid
 Requires-Dist: minigrid; extra == "minigrid"
 Requires-Dist: gymnasium; extra == "minigrid"
 
-# SleepBrain v1.2.0 — Local Self-Healing Auto-Automation Compiler for AI Agents
+# SleepBrain v1.3.0 — Local Self-Healing Auto-Automation Compiler for AI Agents
 
 **Turn repetitive AI agent workflows into verified, `<100ms` local Python tools overnight — with automatic drift quarantine and self-healing when formats or APIs change.**
 
@@ -24,7 +24,7 @@ Most persistent agents in late 2026 "dream" by rewriting **written English notes
 pip install -e .
 sleepbrain demo          # ~1.5s 6-act self-healing showdown (no model download needed)
 sleepbrain demo --live   # ~15s live local Qwen2.5-1.5B showdown
-sleepbrain bench         # ~26s 7-domain reproducible benchmark incl. live OS stdio MCP self-heal
+sleepbrain bench         # ~27s 8-domain reproducible benchmark incl. MCP self-heal & Composite Chain Router
 sleepbrain mcp           # Start zero-dep JSON-RPC 2.0 MCP server on stdio
 sleepbrain sleep         # Run overnight Sleep compilation, healing & pruning on .sleepbrain
 sleepbrain replay        # Inspect curated real open-source GitHub bug specs
@@ -32,7 +32,19 @@ sleepbrain replay        # Inspect curated real open-source GitHub bug specs
 
 ---
 
-## Live Proof 1: Real External Agent Over `sleepbrain mcp` Stdio (`benchmarks/v12_mcp_self_heal.json`)
+## Live Proof 1: Multi-Day Composite Pipelines & Cost-Router on Qwen2.5-1.5B (`benchmarks/v13_composite_router.json`)
+
+| Strategy | Accuracy (15 tasks / 4 days) | LLM Calls | Total Tokens | Skill Hits | Wall Clock |
+| --- | --- | --- | --- | --- | --- |
+| `raw_qwen` (no cache) | 8/15 (53.3%) | 15 | 4,537 | 0 | 129.0s |
+| `text_dreaming` (English notes) | 14/15 (93.3%) | 15 | 5,473 | 0 | 141.9s |
+| `atomic_sleepbrain` (`v1.2`) | 8/15 (53.3%) | 15 | 4,537 | 0 | 126.2s |
+| **`sleepbrain_v13` (Composite + Router)** | **15/15 (100.0%)** | **7** (**-53.3%**) | **1,871** (**-58.8% vs Raw / -65.8% vs Notes**) | **8** | **47.3s (2.73x / 3.00x)** |
+
+* **Day 4 Recovery Wave (`v2` Re-Fused Composites + Wake Chain):** **5/5 in `0` LLM calls and `0` tokens** (`607.76ms` total, `87.0ms–91.1ms` per `composite_hit`, `$0.00` actual local spend on `Qwen2.5-1.5B-Instruct-Q4_K_M`).
+* **Explicitly Badged MODELED Cloud Equivalence (if run on cloud APIs at list rates using exact measured token counts):** `gpt-4o`: **$0.007355** total (**$0.335 / 1k steady**) vs Raw `$0.019142` (`$1.2867 / 1k`) and Text Dreaming `$0.022255` (`$1.5075 / 1k`); `claude-3.5-sonnet`: **$0.009897** total (**$0.449 / 1k steady**) vs Raw `$0.026091` (`$1.753 / 1k`). Day 4 recovery wave costs **$0.00** everywhere.
+
+## Live Proof 2: Real External Agent Over `sleepbrain mcp` Stdio (`benchmarks/v12_mcp_self_heal.json`)
 Measured 100% locally across **6 restarted OS `stdio` subprocesses** (`MCPStdioClient` → `sleepbrain mcp`) using **`Qwen2.5-1.5B-Instruct-Q4_K_M`** (`2-core CPU, 7.8GB RAM, $0.00 actual local spend`, zero oracle leakage, `day1_shared_cold_start: true` with verified Day-1 traces recorded via `sleepbrain_record_trace`):
 
 | Baseline (`Qwen2.5-1.5B` Live) | Day 2: Unseen Transfer | Day 4: Post-Drift Recovery | Overall Pass | Total Tokens (vs Raw) | Avg Skill RTT (`0` Tok) | Modeled Steady-State Cloud (1k Tasks)* |
@@ -81,8 +93,10 @@ from sleepbrain import SleepBrainEngine
 
 sb = SleepBrainEngine("./.sleepbrain")
 sb.record_trace("Parse euro prices", wake_code, sample_in, verified_out)
-diff = sb.sleep(day=1)                                   # AST-lifts + counterfactual-verifies in SubprocessSandbox
+sb.record_chain_trace("Parse prices and clean tag", steps, sample_rows, golden_rows, composite_name="clean_price_tag")
+diff = sb.sleep(day=1)                                   # AST-lifts, fuses composites & counterfactual-verifies
 ok, out, msg = sb.call_skill("skill_parse_euro_prices", new_rows, field="total_eur")
+res = sb.route_and_run("Parse prices in 'total_eur' and clean tag in 'label'", new_rows)  # <100ms $0 composite_hit
 ```
 
 ---
@@ -107,17 +121,18 @@ claude mcp add sleepbrain -- sleepbrain mcp --workspace .sleepbrain
 }
 ```
 
-- **Core Tools:** `sleepbrain_record_trace` (supports declarative `output_contract`), `sleepbrain_retrieve_skills`, `sleepbrain_report_drift`, `sleepbrain_attach_drift_fix`, `sleepbrain_dream_now`, `sleepbrain_morning_diff`
-- **Dynamic Compiled Tools:** Every verified Sleep-compiled Python function automatically registers in `tools/list` as `skill:<name>` (with lifted parameter schemas + `notifications/tools/list_changed` push alerts on compile/quarantine/heal!)
+- **8 Core Tools:** `sleepbrain_record_trace` (supports declarative `output_contract`), `sleepbrain_record_chain`, `sleepbrain_route_task` (3-tier cost-cascade execution over `stdio`), `sleepbrain_retrieve_skills`, `sleepbrain_report_drift`, `sleepbrain_attach_drift_fix`, `sleepbrain_dream_now`, `sleepbrain_morning_diff`
+- **Dynamic Compiled Tools:** Every verified Sleep-compiled atomic (`skill:<name>`) or fused composite pipeline automatically registers in `tools/list` (with lifted parameter schemas + `notifications/tools/list_changed` push alerts on compile/fuse/quarantine/heal!)
 - **Resources:** `sleepbrain://compiled_skills.py`, `sleepbrain://morning_diff`, `sleepbrain://skill_store/stats`
 
 ---
 
 ## Full Reproducibility
 ```bash
-python3 -m unittest discover -s tests -v                         # 43/43 unit, sandbox, Red-Team, MCP & pytest tests
-sleepbrain bench                                                 # 7-domain deterministic benchmark suite (~26s)
+python3 -m unittest discover -s tests -v                          # 53/53 unit, sandbox, Red-Team, MCP & pytest tests
+sleepbrain bench                                                 # 8-domain deterministic benchmark suite (~27s)
 sleepbrain demo --live                                           # 6-act live local Qwen2.5-1.5B showdown
+PYTHONPATH=. python3 benchmarks/run_v13_composite_router.py      # Live Qwen2.5-1.5B 4-baseline composite & cost-router proof
 PYTHONPATH=. python3 benchmarks/run_v12_mcp_self_heal.py         # Live Qwen2.5-1.5B 6-process OS stdio MCP self-heal proof
 PYTHONPATH=. python3 benchmarks/run_v11_surgical_and_github.py   # Live Qwen2.5-1.5B v1.1 surgical & OSS replay
 PYTHONPATH=. python3 benchmarks/run_v10_proof.py                 # Full 4-baseline live sequential proof (~7 min on 2-core CPU)

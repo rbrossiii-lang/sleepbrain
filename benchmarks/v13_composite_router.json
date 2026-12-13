@@ -1,0 +1,1409 @@
+{
+  "benchmark": "sleepbrain_v13_composite_router_live_qwen",
+  "model": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+  "measurement_honesty": "100% live local Qwen2.5-1.5B execution; modeled_cloud_api is explicitly badged MODELED.",
+  "tasks_total_per_baseline": 15,
+  "epochs": [
+    "day1_cold_start",
+    "day2_multi_step",
+    "day3_composite_and_drift",
+    "day4_v2_recovery"
+  ],
+  "baselines": {
+    "raw_qwen": {
+      "epochs": {
+        "day1_cold_start": {
+          "epoch": "day1_cold_start",
+          "tasks_total": 4,
+          "tasks_passed": 4,
+          "pass_rate_pct": 100.0,
+          "llm_calls": 4,
+          "prompt_tokens": 834,
+          "completion_tokens": 200,
+          "total_tokens": 1034,
+          "total_ms": 28796.62,
+          "avg_ms_per_task": 7199.2,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d1_int",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 207,
+              "completion_tokens": 46,
+              "total_tokens": 253,
+              "elapsed_ms": 10396.43,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d1_tag",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 204,
+              "completion_tokens": 47,
+              "total_tokens": 251,
+              "elapsed_ms": 5472.08,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d1_pct",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 216,
+              "completion_tokens": 57,
+              "total_tokens": 273,
+              "elapsed_ms": 6794.74,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d1_slug",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 207,
+              "completion_tokens": 50,
+              "total_tokens": 257,
+              "elapsed_ms": 6133.37,
+              "skill_hit": false
+            }
+          ]
+        },
+        "day2_multi_step": {
+          "epoch": "day2_multi_step",
+          "tasks_total": 3,
+          "tasks_passed": 1,
+          "pass_rate_pct": 33.3,
+          "llm_calls": 3,
+          "prompt_tokens": 708,
+          "completion_tokens": 209,
+          "total_tokens": 917,
+          "total_ms": 25286.65,
+          "avg_ms_per_task": 8428.9,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d2_pipe1",
+              "passed": false,
+              "llm_calls": 1,
+              "prompt_tokens": 250,
+              "completion_tokens": 83,
+              "total_tokens": 333,
+              "elapsed_ms": 10167.04,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d2_pipe2",
+              "passed": false,
+              "llm_calls": 1,
+              "prompt_tokens": 251,
+              "completion_tokens": 82,
+              "total_tokens": 333,
+              "elapsed_ms": 9826.03,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d2_novel",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 207,
+              "completion_tokens": 44,
+              "total_tokens": 251,
+              "elapsed_ms": 5293.58,
+              "skill_hit": false
+            }
+          ]
+        },
+        "day3_composite_and_drift": {
+          "epoch": "day3_composite_and_drift",
+          "tasks_total": 3,
+          "tasks_passed": 1,
+          "pass_rate_pct": 33.3,
+          "llm_calls": 3,
+          "prompt_tokens": 717,
+          "completion_tokens": 221,
+          "total_tokens": 938,
+          "total_ms": 26994.91,
+          "avg_ms_per_task": 8998.3,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d3_comp_hit1",
+              "passed": false,
+              "llm_calls": 1,
+              "prompt_tokens": 251,
+              "completion_tokens": 83,
+              "total_tokens": 334,
+              "elapsed_ms": 10210.29,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d3_partial_mix",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 221,
+              "completion_tokens": 57,
+              "total_tokens": 278,
+              "elapsed_ms": 6977.9,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d3_drift",
+              "passed": false,
+              "llm_calls": 1,
+              "prompt_tokens": 245,
+              "completion_tokens": 81,
+              "total_tokens": 326,
+              "elapsed_ms": 9806.72,
+              "skill_hit": false
+            }
+          ]
+        },
+        "day4_v2_recovery": {
+          "epoch": "day4_v2_recovery",
+          "tasks_total": 5,
+          "tasks_passed": 2,
+          "pass_rate_pct": 40.0,
+          "llm_calls": 5,
+          "prompt_tokens": 1238,
+          "completion_tokens": 410,
+          "total_tokens": 1648,
+          "total_ms": 47940.85,
+          "avg_ms_per_task": 9588.2,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d4_v2_rec1",
+              "passed": false,
+              "llm_calls": 1,
+              "prompt_tokens": 247,
+              "completion_tokens": 81,
+              "total_tokens": 328,
+              "elapsed_ms": 8615.93,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d4_v2_rec2",
+              "passed": false,
+              "llm_calls": 1,
+              "prompt_tokens": 254,
+              "completion_tokens": 81,
+              "total_tokens": 335,
+              "elapsed_ms": 9765.08,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d4_v2_rec3",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 250,
+              "completion_tokens": 90,
+              "total_tokens": 340,
+              "elapsed_ms": 10474.49,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d4_chain_mix1",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 238,
+              "completion_tokens": 77,
+              "total_tokens": 315,
+              "elapsed_ms": 9249.79,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d4_v2_rec4",
+              "passed": false,
+              "llm_calls": 1,
+              "prompt_tokens": 249,
+              "completion_tokens": 81,
+              "total_tokens": 330,
+              "elapsed_ms": 9835.56,
+              "skill_hit": false
+            }
+          ]
+        }
+      },
+      "totals": {
+        "tasks_total": 15,
+        "tasks_passed": 8,
+        "pass_rate_pct": 53.3,
+        "llm_calls": 15,
+        "prompt_tokens": 3497,
+        "completion_tokens": 1040,
+        "total_tokens": 4537,
+        "total_ms": 129019.0,
+        "avg_ms_per_task": 8601.3,
+        "skill_hits": 0,
+        "drift_quarantines": 0,
+        "drift_heals": 0,
+        "measured_local_cost_usd": 0.0
+      }
+    },
+    "text_dreaming": {
+      "epochs": {
+        "day1_cold_start": {
+          "epoch": "day1_cold_start",
+          "tasks_total": 4,
+          "tasks_passed": 4,
+          "pass_rate_pct": 100.0,
+          "llm_calls": 4,
+          "prompt_tokens": 834,
+          "completion_tokens": 200,
+          "total_tokens": 1034,
+          "total_ms": 23342.17,
+          "avg_ms_per_task": 5835.5,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d1_int",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 207,
+              "completion_tokens": 46,
+              "total_tokens": 253,
+              "elapsed_ms": 5229.89,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d1_tag",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 204,
+              "completion_tokens": 47,
+              "total_tokens": 251,
+              "elapsed_ms": 5456.15,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d1_pct",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 216,
+              "completion_tokens": 57,
+              "total_tokens": 273,
+              "elapsed_ms": 6675.88,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d1_slug",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 207,
+              "completion_tokens": 50,
+              "total_tokens": 257,
+              "elapsed_ms": 5980.25,
+              "skill_hit": false
+            }
+          ]
+        },
+        "day2_multi_step": {
+          "epoch": "day2_multi_step",
+          "tasks_total": 3,
+          "tasks_passed": 2,
+          "pass_rate_pct": 66.7,
+          "llm_calls": 3,
+          "prompt_tokens": 897,
+          "completion_tokens": 228,
+          "total_tokens": 1125,
+          "total_ms": 30294.79,
+          "avg_ms_per_task": 10098.3,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d2_pipe1",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 313,
+              "completion_tokens": 88,
+              "total_tokens": 401,
+              "elapsed_ms": 13440.98,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d2_pipe2",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 314,
+              "completion_tokens": 90,
+              "total_tokens": 404,
+              "elapsed_ms": 10799.15,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d2_novel",
+              "passed": false,
+              "llm_calls": 1,
+              "prompt_tokens": 270,
+              "completion_tokens": 50,
+              "total_tokens": 320,
+              "elapsed_ms": 6054.66,
+              "skill_hit": false
+            }
+          ]
+        },
+        "day3_composite_and_drift": {
+          "epoch": "day3_composite_and_drift",
+          "tasks_total": 3,
+          "tasks_passed": 3,
+          "pass_rate_pct": 100.0,
+          "llm_calls": 3,
+          "prompt_tokens": 936,
+          "completion_tokens": 238,
+          "total_tokens": 1174,
+          "total_ms": 29592.34,
+          "avg_ms_per_task": 9864.1,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d3_comp_hit1",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 324,
+              "completion_tokens": 81,
+              "total_tokens": 405,
+              "elapsed_ms": 10798.79,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d3_partial_mix",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 294,
+              "completion_tokens": 69,
+              "total_tokens": 363,
+              "elapsed_ms": 8194.71,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d3_drift",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 318,
+              "completion_tokens": 88,
+              "total_tokens": 406,
+              "elapsed_ms": 10598.84,
+              "skill_hit": false
+            }
+          ]
+        },
+        "day4_v2_recovery": {
+          "epoch": "day4_v2_recovery",
+          "tasks_total": 5,
+          "tasks_passed": 5,
+          "pass_rate_pct": 100.0,
+          "llm_calls": 5,
+          "prompt_tokens": 1663,
+          "completion_tokens": 477,
+          "total_tokens": 2140,
+          "total_ms": 58697.67,
+          "avg_ms_per_task": 11739.5,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d4_v2_rec1",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 332,
+              "completion_tokens": 93,
+              "total_tokens": 425,
+              "elapsed_ms": 11819.82,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d4_v2_rec2",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 339,
+              "completion_tokens": 92,
+              "total_tokens": 431,
+              "elapsed_ms": 11024.5,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d4_v2_rec3",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 335,
+              "completion_tokens": 97,
+              "total_tokens": 432,
+              "elapsed_ms": 11229.84,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d4_chain_mix1",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 323,
+              "completion_tokens": 102,
+              "total_tokens": 425,
+              "elapsed_ms": 11583.76,
+              "skill_hit": false
+            },
+            {
+              "task_id": "d4_v2_rec4",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 334,
+              "completion_tokens": 93,
+              "total_tokens": 427,
+              "elapsed_ms": 13039.75,
+              "skill_hit": false
+            }
+          ]
+        }
+      },
+      "totals": {
+        "tasks_total": 15,
+        "tasks_passed": 14,
+        "pass_rate_pct": 93.3,
+        "llm_calls": 15,
+        "prompt_tokens": 4330,
+        "completion_tokens": 1143,
+        "total_tokens": 5473,
+        "total_ms": 141927.0,
+        "avg_ms_per_task": 9461.8,
+        "skill_hits": 0,
+        "drift_quarantines": 0,
+        "drift_heals": 0,
+        "measured_local_cost_usd": 0.0
+      }
+    },
+    "atomic_sleepbrain": {
+      "epochs": {
+        "day1_cold_start": {
+          "epoch": "day1_cold_start",
+          "tasks_total": 4,
+          "tasks_passed": 4,
+          "pass_rate_pct": 100.0,
+          "llm_calls": 4,
+          "prompt_tokens": 834,
+          "completion_tokens": 200,
+          "total_tokens": 1034,
+          "total_ms": 23857.15,
+          "avg_ms_per_task": 5964.3,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d1_int",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 207,
+              "completion_tokens": 46,
+              "total_tokens": 253,
+              "elapsed_ms": 5705.6,
+              "skill_hit": false,
+              "drift_quarantine": 0,
+              "drift_heal": 0
+            },
+            {
+              "task_id": "d1_tag",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 204,
+              "completion_tokens": 47,
+              "total_tokens": 251,
+              "elapsed_ms": 5606.31,
+              "skill_hit": false,
+              "drift_quarantine": 0,
+              "drift_heal": 0
+            },
+            {
+              "task_id": "d1_pct",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 216,
+              "completion_tokens": 57,
+              "total_tokens": 273,
+              "elapsed_ms": 6870.78,
+              "skill_hit": false,
+              "drift_quarantine": 0,
+              "drift_heal": 0
+            },
+            {
+              "task_id": "d1_slug",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 207,
+              "completion_tokens": 50,
+              "total_tokens": 257,
+              "elapsed_ms": 6003.98,
+              "skill_hit": false,
+              "drift_quarantine": 0,
+              "drift_heal": 0
+            }
+          ]
+        },
+        "day2_multi_step": {
+          "epoch": "day2_multi_step",
+          "tasks_total": 3,
+          "tasks_passed": 1,
+          "pass_rate_pct": 33.3,
+          "llm_calls": 3,
+          "prompt_tokens": 708,
+          "completion_tokens": 209,
+          "total_tokens": 917,
+          "total_ms": 25306.21,
+          "avg_ms_per_task": 8435.4,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d2_pipe1",
+              "passed": false,
+              "llm_calls": 1,
+              "prompt_tokens": 250,
+              "completion_tokens": 83,
+              "total_tokens": 333,
+              "elapsed_ms": 10345.34,
+              "skill_hit": false,
+              "drift_quarantine": 0,
+              "drift_heal": 0
+            },
+            {
+              "task_id": "d2_pipe2",
+              "passed": false,
+              "llm_calls": 1,
+              "prompt_tokens": 251,
+              "completion_tokens": 82,
+              "total_tokens": 333,
+              "elapsed_ms": 9834.53,
+              "skill_hit": false,
+              "drift_quarantine": 0,
+              "drift_heal": 0
+            },
+            {
+              "task_id": "d2_novel",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 207,
+              "completion_tokens": 44,
+              "total_tokens": 251,
+              "elapsed_ms": 5412.33,
+              "skill_hit": false,
+              "drift_quarantine": 0,
+              "drift_heal": 0
+            }
+          ]
+        },
+        "day3_composite_and_drift": {
+          "epoch": "day3_composite_and_drift",
+          "tasks_total": 3,
+          "tasks_passed": 1,
+          "pass_rate_pct": 33.3,
+          "llm_calls": 3,
+          "prompt_tokens": 717,
+          "completion_tokens": 221,
+          "total_tokens": 938,
+          "total_ms": 27300.27,
+          "avg_ms_per_task": 9100.1,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d3_comp_hit1",
+              "passed": false,
+              "llm_calls": 1,
+              "prompt_tokens": 251,
+              "completion_tokens": 83,
+              "total_tokens": 334,
+              "elapsed_ms": 10354.36,
+              "skill_hit": false,
+              "drift_quarantine": 0,
+              "drift_heal": 0
+            },
+            {
+              "task_id": "d3_partial_mix",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 221,
+              "completion_tokens": 57,
+              "total_tokens": 278,
+              "elapsed_ms": 7178.42,
+              "skill_hit": false,
+              "drift_quarantine": 0,
+              "drift_heal": 0
+            },
+            {
+              "task_id": "d3_drift",
+              "passed": false,
+              "llm_calls": 1,
+              "prompt_tokens": 245,
+              "completion_tokens": 81,
+              "total_tokens": 326,
+              "elapsed_ms": 10013.44,
+              "skill_hit": false,
+              "drift_quarantine": 0,
+              "drift_heal": 0
+            }
+          ]
+        },
+        "day4_v2_recovery": {
+          "epoch": "day4_v2_recovery",
+          "tasks_total": 5,
+          "tasks_passed": 2,
+          "pass_rate_pct": 40.0,
+          "llm_calls": 5,
+          "prompt_tokens": 1238,
+          "completion_tokens": 410,
+          "total_tokens": 1648,
+          "total_ms": 49708.53,
+          "avg_ms_per_task": 9941.7,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d4_v2_rec1",
+              "passed": false,
+              "llm_calls": 1,
+              "prompt_tokens": 247,
+              "completion_tokens": 81,
+              "total_tokens": 328,
+              "elapsed_ms": 9135.92,
+              "skill_hit": false,
+              "drift_quarantine": 0,
+              "drift_heal": 0
+            },
+            {
+              "task_id": "d4_v2_rec2",
+              "passed": false,
+              "llm_calls": 1,
+              "prompt_tokens": 254,
+              "completion_tokens": 81,
+              "total_tokens": 335,
+              "elapsed_ms": 10457.36,
+              "skill_hit": false,
+              "drift_quarantine": 0,
+              "drift_heal": 0
+            },
+            {
+              "task_id": "d4_v2_rec3",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 250,
+              "completion_tokens": 90,
+              "total_tokens": 340,
+              "elapsed_ms": 10781.53,
+              "skill_hit": false,
+              "drift_quarantine": 0,
+              "drift_heal": 0
+            },
+            {
+              "task_id": "d4_chain_mix1",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 238,
+              "completion_tokens": 77,
+              "total_tokens": 315,
+              "elapsed_ms": 9408.13,
+              "skill_hit": false,
+              "drift_quarantine": 0,
+              "drift_heal": 0
+            },
+            {
+              "task_id": "d4_v2_rec4",
+              "passed": false,
+              "llm_calls": 1,
+              "prompt_tokens": 249,
+              "completion_tokens": 81,
+              "total_tokens": 330,
+              "elapsed_ms": 10355.01,
+              "skill_hit": false,
+              "drift_quarantine": 0,
+              "drift_heal": 0
+            }
+          ]
+        }
+      },
+      "totals": {
+        "tasks_total": 15,
+        "tasks_passed": 8,
+        "pass_rate_pct": 53.3,
+        "llm_calls": 15,
+        "prompt_tokens": 3497,
+        "completion_tokens": 1040,
+        "total_tokens": 4537,
+        "total_ms": 126172.2,
+        "avg_ms_per_task": 8411.5,
+        "skill_hits": 0,
+        "drift_quarantines": 0,
+        "drift_heals": 0,
+        "measured_local_cost_usd": 0.0
+      }
+    },
+    "sleepbrain_v13": {
+      "epochs": {
+        "day1_cold_start": {
+          "epoch": "day1_cold_start",
+          "tasks_total": 4,
+          "tasks_passed": 4,
+          "pass_rate_pct": 100.0,
+          "llm_calls": 4,
+          "prompt_tokens": 858,
+          "completion_tokens": 213,
+          "total_tokens": 1071,
+          "total_ms": 26869.84,
+          "avg_ms_per_task": 6717.5,
+          "skill_hits": 0,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d1_int",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 213,
+              "completion_tokens": 54,
+              "total_tokens": 267,
+              "elapsed_ms": 6528.36,
+              "skill_hit": false,
+              "drift_quarantine": 0,
+              "drift_heal": 0,
+              "routed_via": "llm_escalation"
+            },
+            {
+              "task_id": "d1_tag",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 210,
+              "completion_tokens": 47,
+              "total_tokens": 257,
+              "elapsed_ms": 6024.82,
+              "skill_hit": false,
+              "drift_quarantine": 0,
+              "drift_heal": 0,
+              "routed_via": "llm_escalation"
+            },
+            {
+              "task_id": "d1_pct",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 222,
+              "completion_tokens": 57,
+              "total_tokens": 279,
+              "elapsed_ms": 7482.27,
+              "skill_hit": false,
+              "drift_quarantine": 0,
+              "drift_heal": 0,
+              "routed_via": "llm_escalation"
+            },
+            {
+              "task_id": "d1_slug",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 213,
+              "completion_tokens": 55,
+              "total_tokens": 268,
+              "elapsed_ms": 6834.39,
+              "skill_hit": false,
+              "drift_quarantine": 0,
+              "drift_heal": 0,
+              "routed_via": "llm_escalation"
+            }
+          ]
+        },
+        "day2_multi_step": {
+          "epoch": "day2_multi_step",
+          "tasks_total": 3,
+          "tasks_passed": 3,
+          "pass_rate_pct": 100.0,
+          "llm_calls": 1,
+          "prompt_tokens": 214,
+          "completion_tokens": 47,
+          "total_tokens": 261,
+          "total_ms": 6632.26,
+          "avg_ms_per_task": 2210.8,
+          "skill_hits": 2,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d2_pipe1",
+              "passed": true,
+              "llm_calls": 0,
+              "prompt_tokens": 0,
+              "completion_tokens": 0,
+              "total_tokens": 0,
+              "elapsed_ms": 250.4,
+              "skill_hit": true,
+              "drift_quarantine": 0,
+              "drift_heal": 0,
+              "routed_via": "wake_chain_hit"
+            },
+            {
+              "task_id": "d2_pipe2",
+              "passed": true,
+              "llm_calls": 0,
+              "prompt_tokens": 0,
+              "completion_tokens": 0,
+              "total_tokens": 0,
+              "elapsed_ms": 250.84,
+              "skill_hit": true,
+              "drift_quarantine": 0,
+              "drift_heal": 0,
+              "routed_via": "wake_chain_hit"
+            },
+            {
+              "task_id": "d2_novel",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 214,
+              "completion_tokens": 47,
+              "total_tokens": 261,
+              "elapsed_ms": 6131.02,
+              "skill_hit": false,
+              "drift_quarantine": 0,
+              "drift_heal": 0,
+              "routed_via": "llm_escalation"
+            }
+          ]
+        },
+        "day3_composite_and_drift": {
+          "epoch": "day3_composite_and_drift",
+          "tasks_total": 3,
+          "tasks_passed": 3,
+          "pass_rate_pct": 100.0,
+          "llm_calls": 2,
+          "prompt_tokens": 442,
+          "completion_tokens": 97,
+          "total_tokens": 539,
+          "total_ms": 13207.36,
+          "avg_ms_per_task": 4402.5,
+          "skill_hits": 1,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d3_comp_hit1",
+              "passed": true,
+              "llm_calls": 0,
+              "prompt_tokens": 0,
+              "completion_tokens": 0,
+              "total_tokens": 0,
+              "elapsed_ms": 100.54,
+              "skill_hit": true,
+              "drift_quarantine": 0,
+              "drift_heal": 0,
+              "routed_via": "composite_hit"
+            },
+            {
+              "task_id": "d3_partial_mix",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 217,
+              "completion_tokens": 48,
+              "total_tokens": 265,
+              "elapsed_ms": 6384.61,
+              "skill_hit": false,
+              "drift_quarantine": 0,
+              "drift_heal": 0,
+              "routed_via": "partial_chain_plus_llm"
+            },
+            {
+              "task_id": "d3_drift",
+              "passed": true,
+              "llm_calls": 1,
+              "prompt_tokens": 225,
+              "completion_tokens": 49,
+              "total_tokens": 274,
+              "elapsed_ms": 6722.21,
+              "skill_hit": false,
+              "drift_quarantine": 2,
+              "drift_heal": 0,
+              "routed_via": "partial_chain_drift_fallback"
+            }
+          ]
+        },
+        "day4_v2_recovery": {
+          "epoch": "day4_v2_recovery",
+          "tasks_total": 5,
+          "tasks_passed": 5,
+          "pass_rate_pct": 100.0,
+          "llm_calls": 0,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0,
+          "total_ms": 607.76,
+          "avg_ms_per_task": 121.6,
+          "skill_hits": 5,
+          "drift_quarantines": 0,
+          "drift_heals": 0,
+          "tasks": [
+            {
+              "task_id": "d4_v2_rec1",
+              "passed": true,
+              "llm_calls": 0,
+              "prompt_tokens": 0,
+              "completion_tokens": 0,
+              "total_tokens": 0,
+              "elapsed_ms": 87.79,
+              "skill_hit": true,
+              "drift_quarantine": 0,
+              "drift_heal": 0,
+              "routed_via": "composite_hit"
+            },
+            {
+              "task_id": "d4_v2_rec2",
+              "passed": true,
+              "llm_calls": 0,
+              "prompt_tokens": 0,
+              "completion_tokens": 0,
+              "total_tokens": 0,
+              "elapsed_ms": 87.65,
+              "skill_hit": true,
+              "drift_quarantine": 0,
+              "drift_heal": 0,
+              "routed_via": "composite_hit"
+            },
+            {
+              "task_id": "d4_v2_rec3",
+              "passed": true,
+              "llm_calls": 0,
+              "prompt_tokens": 0,
+              "completion_tokens": 0,
+              "total_tokens": 0,
+              "elapsed_ms": 91.07,
+              "skill_hit": true,
+              "drift_quarantine": 0,
+              "drift_heal": 0,
+              "routed_via": "composite_hit"
+            },
+            {
+              "task_id": "d4_chain_mix1",
+              "passed": true,
+              "llm_calls": 0,
+              "prompt_tokens": 0,
+              "completion_tokens": 0,
+              "total_tokens": 0,
+              "elapsed_ms": 254.25,
+              "skill_hit": true,
+              "drift_quarantine": 0,
+              "drift_heal": 0,
+              "routed_via": "wake_chain_hit"
+            },
+            {
+              "task_id": "d4_v2_rec4",
+              "passed": true,
+              "llm_calls": 0,
+              "prompt_tokens": 0,
+              "completion_tokens": 0,
+              "total_tokens": 0,
+              "elapsed_ms": 87.0,
+              "skill_hit": true,
+              "drift_quarantine": 0,
+              "drift_heal": 0,
+              "routed_via": "composite_hit"
+            }
+          ]
+        }
+      },
+      "totals": {
+        "tasks_total": 15,
+        "tasks_passed": 15,
+        "pass_rate_pct": 100.0,
+        "llm_calls": 7,
+        "prompt_tokens": 1514,
+        "completion_tokens": 357,
+        "total_tokens": 1871,
+        "total_ms": 47317.2,
+        "avg_ms_per_task": 3154.5,
+        "skill_hits": 8,
+        "drift_quarantines": 0,
+        "drift_heals": 0,
+        "measured_local_cost_usd": 0.0
+      }
+    }
+  },
+  "compounding_savings": {
+    "v13_vs_raw_qwen": {
+      "pass_rate_delta_pp": 46.7,
+      "token_reduction_pct": 58.8,
+      "llm_call_reduction_pct": 53.3,
+      "latency_speedup_x": 2.73
+    },
+    "v13_vs_text_dreaming": {
+      "pass_rate_delta_pp": 6.7,
+      "token_reduction_pct": 65.8,
+      "llm_call_reduction_pct": 53.3,
+      "latency_speedup_x": 3.0
+    },
+    "v13_vs_atomic_v12": {
+      "pass_rate_delta_pp": 46.7,
+      "token_reduction_pct": 58.8,
+      "llm_call_reduction_pct": 53.3,
+      "latency_speedup_x": 2.67
+    }
+  },
+  "v13_routing_trace": [
+    {
+      "day": 1,
+      "task_id": "d1_int",
+      "category": "atomic",
+      "routed_via": "llm_escalation",
+      "skills_used": [],
+      "quarantined": [],
+      "llm_calls": 1,
+      "tokens": 267,
+      "ms": 6528.36,
+      "passed": true
+    },
+    {
+      "day": 1,
+      "task_id": "d1_tag",
+      "category": "atomic",
+      "routed_via": "llm_escalation",
+      "skills_used": [],
+      "quarantined": [],
+      "llm_calls": 1,
+      "tokens": 257,
+      "ms": 6024.82,
+      "passed": true
+    },
+    {
+      "day": 1,
+      "task_id": "d1_pct",
+      "category": "atomic",
+      "routed_via": "llm_escalation",
+      "skills_used": [],
+      "quarantined": [],
+      "llm_calls": 1,
+      "tokens": 279,
+      "ms": 7482.27,
+      "passed": true
+    },
+    {
+      "day": 1,
+      "task_id": "d1_slug",
+      "category": "atomic",
+      "routed_via": "llm_escalation",
+      "skills_used": [],
+      "quarantined": [],
+      "llm_calls": 1,
+      "tokens": 268,
+      "ms": 6834.39,
+      "passed": true
+    },
+    {
+      "day": 2,
+      "task_id": "d2_pipe1",
+      "category": "multi_step",
+      "routed_via": "wake_chain_hit",
+      "skills_used": [
+        "int_qty",
+        "clean_tag",
+        "pct_rate"
+      ],
+      "quarantined": [],
+      "llm_calls": 0,
+      "tokens": 0,
+      "ms": 250.4,
+      "passed": true
+    },
+    {
+      "day": 2,
+      "task_id": "d2_pipe2",
+      "category": "multi_step",
+      "routed_via": "wake_chain_hit",
+      "skills_used": [
+        "int_qty",
+        "clean_tag",
+        "pct_rate"
+      ],
+      "quarantined": [],
+      "llm_calls": 0,
+      "tokens": 0,
+      "ms": 250.84,
+      "passed": true
+    },
+    {
+      "day": 2,
+      "task_id": "d2_novel",
+      "category": "novel",
+      "routed_via": "llm_escalation",
+      "skills_used": [],
+      "quarantined": [],
+      "llm_calls": 1,
+      "tokens": 261,
+      "ms": 6131.02,
+      "passed": true
+    },
+    {
+      "day": 3,
+      "task_id": "d3_comp_hit1",
+      "category": "composite_hit",
+      "routed_via": "composite_hit",
+      "skills_used": [
+        "comp_3step_ops"
+      ],
+      "quarantined": [],
+      "llm_calls": 0,
+      "tokens": 0,
+      "ms": 100.54,
+      "passed": true
+    },
+    {
+      "day": 3,
+      "task_id": "d3_partial_mix",
+      "category": "hybrid_partial",
+      "routed_via": "partial_chain_plus_llm",
+      "skills_used": [
+        "clean_tag"
+      ],
+      "quarantined": [],
+      "llm_calls": 1,
+      "tokens": 265,
+      "ms": 6384.61,
+      "passed": true
+    },
+    {
+      "day": 3,
+      "task_id": "d3_drift",
+      "category": "format_drift",
+      "routed_via": "partial_chain_drift_fallback",
+      "skills_used": [
+        "clean_tag",
+        "pct_rate"
+      ],
+      "quarantined": [
+        "comp_3step_ops",
+        "int_qty"
+      ],
+      "llm_calls": 1,
+      "tokens": 274,
+      "ms": 6722.21,
+      "passed": true
+    },
+    {
+      "day": 4,
+      "task_id": "d4_v2_rec1",
+      "category": "composite_v2_hit",
+      "routed_via": "composite_hit",
+      "skills_used": [
+        "comp_3step_ops"
+      ],
+      "quarantined": [],
+      "llm_calls": 0,
+      "tokens": 0,
+      "ms": 87.79,
+      "passed": true
+    },
+    {
+      "day": 4,
+      "task_id": "d4_v2_rec2",
+      "category": "composite_v2_hit",
+      "routed_via": "composite_hit",
+      "skills_used": [
+        "comp_3step_ops"
+      ],
+      "quarantined": [],
+      "llm_calls": 0,
+      "tokens": 0,
+      "ms": 87.65,
+      "passed": true
+    },
+    {
+      "day": 4,
+      "task_id": "d4_v2_rec3",
+      "category": "composite_v2_hit",
+      "routed_via": "composite_hit",
+      "skills_used": [
+        "comp_3step_ops"
+      ],
+      "quarantined": [],
+      "llm_calls": 0,
+      "tokens": 0,
+      "ms": 91.07,
+      "passed": true
+    },
+    {
+      "day": 4,
+      "task_id": "d4_chain_mix1",
+      "category": "wake_chain_mix",
+      "routed_via": "wake_chain_hit",
+      "skills_used": [
+        "slug_code",
+        "clean_tag",
+        "abs_delta"
+      ],
+      "quarantined": [],
+      "llm_calls": 0,
+      "tokens": 0,
+      "ms": 254.25,
+      "passed": true
+    },
+    {
+      "day": 4,
+      "task_id": "d4_v2_rec4",
+      "category": "composite_v2_hit",
+      "routed_via": "composite_hit",
+      "skills_used": [
+        "comp_3step_ops"
+      ],
+      "quarantined": [],
+      "llm_calls": 0,
+      "tokens": 0,
+      "ms": 87.0,
+      "passed": true
+    }
+  ],
+  "v13_sleep_diffs": [
+    {
+      "day": 1,
+      "compiled": [
+        "int_qty",
+        "clean_tag",
+        "pct_rate",
+        "slug_code"
+      ],
+      "fused": [],
+      "healed": [],
+      "quarantined": [],
+      "pruned": [],
+      "failed_traces": [],
+      "active_skills": 4,
+      "total_tokens_saved": 0,
+      "total_ms_saved": 0.0
+    },
+    {
+      "day": 2,
+      "compiled": [
+        "abs_delta"
+      ],
+      "fused": [
+        "comp_3step_ops"
+      ],
+      "healed": [],
+      "quarantined": [],
+      "pruned": [],
+      "failed_traces": [],
+      "active_skills": 6,
+      "total_tokens_saved": 2100,
+      "total_ms_saved": 47527.6
+    },
+    {
+      "day": 3,
+      "compiled": [
+        "skill_multiply_integer_score_by"
+      ],
+      "fused": [],
+      "healed": [
+        "int_qty",
+        "comp_3step_ops"
+      ],
+      "quarantined": [
+        "comp_3step_ops",
+        "int_qty"
+      ],
+      "pruned": [],
+      "failed_traces": [],
+      "active_skills": 7,
+      "total_tokens_saved": 3500,
+      "total_ms_saved": 79184.2
+    },
+    {
+      "day": 4,
+      "compiled": [],
+      "fused": [],
+      "healed": [],
+      "quarantined": [],
+      "pruned": [],
+      "failed_traces": [],
+      "active_skills": 7,
+      "total_tokens_saved": 5950,
+      "total_ms_saved": 134628.1
+    }
+  ],
+  "modeled_cloud_api": {
+    "disclaimer": "MODELED PROJECTION ONLY \u2014 benchmark ran 100% locally on Qwen2.5-1.5B-Instruct-Q4_K_M ($0.00 actual spend). Projected USD applies public list rates to exact measured local prompt/completion tokens.",
+    "assumptions_per_1m_usd": {
+      "gpt-4o-mini": {
+        "input": 0.15,
+        "output": 0.6
+      },
+      "gpt-4o": {
+        "input": 2.5,
+        "output": 10.0
+      },
+      "claude-3.5-sonnet": {
+        "input": 3.0,
+        "output": 15.0
+      }
+    },
+    "models": {
+      "gpt-4o-mini": {
+        "raw_qwen": {
+          "run_equivalent_usd": 0.001149,
+          "steady_state_1k_tasks_usd": 0.0772
+        },
+        "text_dreaming": {
+          "run_equivalent_usd": 0.001335,
+          "steady_state_1k_tasks_usd": 0.0904
+        },
+        "atomic_sleepbrain": {
+          "run_equivalent_usd": 0.001149,
+          "steady_state_1k_tasks_usd": 0.0772
+        },
+        "sleepbrain_v13": {
+          "run_equivalent_usd": 0.000441,
+          "steady_state_1k_tasks_usd": 0.0201
+        }
+      },
+      "gpt-4o": {
+        "raw_qwen": {
+          "run_equivalent_usd": 0.019142,
+          "steady_state_1k_tasks_usd": 1.2867
+        },
+        "text_dreaming": {
+          "run_equivalent_usd": 0.022255,
+          "steady_state_1k_tasks_usd": 1.5075
+        },
+        "atomic_sleepbrain": {
+          "run_equivalent_usd": 0.019142,
+          "steady_state_1k_tasks_usd": 1.2867
+        },
+        "sleepbrain_v13": {
+          "run_equivalent_usd": 0.007355,
+          "steady_state_1k_tasks_usd": 0.335
+        }
+      },
+      "claude-3.5-sonnet": {
+        "raw_qwen": {
+          "run_equivalent_usd": 0.026091,
+          "steady_state_1k_tasks_usd": 1.753
+        },
+        "text_dreaming": {
+          "run_equivalent_usd": 0.030135,
+          "steady_state_1k_tasks_usd": 2.037
+        },
+        "atomic_sleepbrain": {
+          "run_equivalent_usd": 0.026091,
+          "steady_state_1k_tasks_usd": 1.753
+        },
+        "sleepbrain_v13": {
+          "run_equivalent_usd": 0.009897,
+          "steady_state_1k_tasks_usd": 0.449
+        }
+      }
+    }
+  }
+}

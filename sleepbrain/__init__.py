@@ -63,7 +63,9 @@ from sleepbrain.synthesizer import (
 from sleepbrain.open_agent import LocalCodeLLMAdapter, OpenCodeAgent
 from sleepbrain.contracts import evaluate_contract, extract_default_kwargs, validate_contract
 from sleepbrain.sandbox import HardenedASTGate, SandboxResult, SubprocessSandbox
-from sleepbrain.skill_store import EvidenceCase, SkillRecord, SkillRetriever, SkillStore
+from sleepbrain.skill_store import ChainTraceRecord, EvidenceCase, SkillRecord, SkillRetriever, SkillStore
+from sleepbrain.composite import CompositeSkillSynthesizer
+from sleepbrain.router import SkillCostRouter
 from sleepbrain.llm_synthesizer import ASTLiteralExtractor, LLMSkillSynthesizer
 from sleepbrain.git_sandbox import GitRepoWorkspace, PytestReport
 from sleepbrain.healer import DriftEvent, DriftGuard, MorningDiff, SelfHealingSleep
@@ -102,7 +104,7 @@ from sleepbrain.github_replay import (
 from sleepbrain.telemetry import CallRecord, CompoundingMetrics, EpochSummary, TrackedLocalQwenAdapter
 from sleepbrain.demo import run_demo
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 
 __all__ = [
     "World",
@@ -159,10 +161,13 @@ __all__ = [
     "HardenedASTGate",
     "SandboxResult",
     "SubprocessSandbox",
+    "ChainTraceRecord",
     "EvidenceCase",
     "SkillRecord",
     "SkillRetriever",
     "SkillStore",
+    "CompositeSkillSynthesizer",
+    "SkillCostRouter",
     "ASTLiteralExtractor",
     "LLMSkillSynthesizer",
     "GitRepoWorkspace",

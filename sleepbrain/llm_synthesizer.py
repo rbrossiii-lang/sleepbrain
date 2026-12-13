@@ -461,14 +461,22 @@ class LLMSkillSynthesizer:
                     new_k = next(iter(allowed_new_kw))
                     if old_k not in allowed_new_kw and new_k not in replay_kw and old_k in full_prior_kw:
                         replay_kw[new_k] = full_prior_kw[old_k]
-                r_old = SubprocessSandbox.run(
-                    code=chosen_source,
-                    fn_name=fn_name,
-                    args=tuple(prior.input_args),
-                    kwargs=replay_kw,
-                    repo_mode=bool(existing.is_repo),
-                    timeout_s=self.timeout_s,
-                )
+                if existing.is_repo and prior.input_args and isinstance(prior.input_args[0], dict):
+                    r_old = SubprocessSandbox.run_repo(
+                        code=chosen_source,
+                        fn_name=fn_name,
+                        files=prior.input_args[0],
+                        kwargs=replay_kw,
+                        timeout_s=self.timeout_s,
+                    )
+                else:
+                    r_old = SubprocessSandbox.run(
+                        code=chosen_source,
+                        fn_name=fn_name,
+                        args=tuple(prior.input_args),
+                        kwargs=replay_kw,
+                        timeout_s=self.timeout_s,
+                    )
                 if not r_old.ok or r_old.value != prior.expected_output:
                     return None, f"Update to active `{fn_name}` regressed prior evidence"
                 preserved_prior.append(
@@ -517,7 +525,32 @@ class LLMSkillSynthesizer:
             created_day=created_day,
             last_used_day=day,
             is_repo=False,
+            depth=existing.depth if existing else 1,
+            dependencies=list(existing.dependencies) if existing else [],
+            composite_steps=list(existing.composite_steps) if existing else [],
         )
         if persist:
             self.store.upsert(record)
         return record, "admitted"
+
+    def detect_recurring_chains(self, min_occurrences: int = 2) -> Dict[Tuple[str, ...], Any]:
+        """Detect recurring multi-tool pipelines queued in `execution_chains`."""
+        from sleepbrain.composite import CompositeSkillSynthesizer
+        pending = self.store.list_chain_traces(status="pending")
+        return CompositeSkillSynthesizer.detect_recurring_chains(pending, min_occurrences=min_occurrences)
+
+    def synthesize_composite(
+        self,
+        traces: List[Any],
+        day: int = 1,
+        composite_name: Optional[str] = None,
+        persist: bool = True,
+    ) -> Tuple[Optional[SkillRecord], str]:
+        """Fuse recurring verified multi-tool traces into a single composite Python tool."""
+        from sleepbrain.composite import CompositeSkillSynthesizer
+        return CompositeSkillSynthesizer(self.store, timeout_s=self.timeout_s).fuse_traces(
+            traces,
+            day=day,
+            composite_name=composite_name,
+            persist=persist,
+        )
