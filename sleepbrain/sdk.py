@@ -27,6 +27,16 @@ from sleepbrain.skill_store import (
 )
 
 
+def _validate_sdk_int(val: Any, field: str, min_val: Optional[int] = None) -> int:
+    if isinstance(val, bool) or not isinstance(val, int):
+        raise ValueError(f"`{field}` must be an integer (bool not allowed)")
+    if val < -(1 << 62) or val > (1 << 62):
+        raise ValueError(f"`{field}` out of 64-bit signed integer bounds")
+    if min_val is not None and val < min_val:
+        raise ValueError(f"`{field}` must be >= {min_val}")
+    return val
+
+
 @dataclass
 class PendingTrace:
     task_description: str
@@ -163,7 +173,7 @@ class SleepBrainEngine:
         ok_con, con_msg = validate_contract(output_contract)
         if not ok_con:
             raise ValueError(f"Invalid output_contract: {con_msg}")
-        eff_day = self.store.get_current_day(default=1) if day is None else int(day)
+        eff_day = self.store.get_current_day(default=1) if day is None else _validate_sdk_int(day, "day")
         return self.store.enqueue_chain_trace(
             task_description=task_description,
             steps=norm_steps,
@@ -215,6 +225,10 @@ class SleepBrainEngine:
           4. Prunes stale unused tools (dependency-safe).
           5. Exports clean runnable Python to `<workspace_dir>/compiled_skills.py`.
         """
+        day = _validate_sdk_int(day, "day")
+        expiry_days = _validate_sdk_int(expiry_days, "expiry_days", min_val=0)
+        min_uses = _validate_sdk_int(min_uses, "min_uses", min_val=1)
+        min_chain_occurrences = _validate_sdk_int(min_chain_occurrences, "min_chain_occurrences", min_val=1)
         self.store.set_current_day(day)
         db_pending = self.store.list_pending_traces(status="pending")
         traces_to_compile: List[PendingTrace] = [
@@ -377,6 +391,8 @@ class SleepBrainEngine:
         composite_name_hint: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Execute a task via the 3-tier Cost-Router (Composite -> Wake Chain -> LLM Fallback)."""
+        if day is not None:
+            day = _validate_sdk_int(day, "day")
         res = SkillCostRouter.route_and_run(
             self,
             task_description=task_description,
@@ -405,6 +421,8 @@ class SleepBrainEngine:
         **kwargs: Any,
     ) -> Tuple[bool, Any, str]:
         """Run a compiled skill inside DriftGuard + SubprocessSandbox."""
+        if day is not None:
+            day = _validate_sdk_int(day, "day")
         merged_kw = dict(skill_kwargs or {})
         merged_kw.update(kwargs)
         pre_snapshot = copy.deepcopy(rows) if session_id else None
@@ -451,6 +469,8 @@ class SleepBrainEngine:
         day: Optional[int] = None,
     ) -> int:
         """Report downstream/semantic drift on a skill, quarantining it and queueing overnight healing."""
+        if day is not None:
+            day = _validate_sdk_int(day, "day")
         ev_id = self.guard.report_drift(
             skill_name=skill_name,
             reason=reason,

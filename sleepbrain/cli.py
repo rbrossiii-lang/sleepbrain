@@ -438,7 +438,7 @@ def cmd_replay(
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="sleepbrain", description="SleepBrain v1.3 — Local Self-Healing Auto-Automation Compiler & Cost-Router")
+    parser = argparse.ArgumentParser(prog="sleepbrain", description="SleepBrain v1.4 — Local Self-Healing Auto-Automation Compiler & Cost-Router")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("bench", help="Run the cross-domain Code-Compiling Sleep benchmark suite")
     p_mcp = sub.add_parser("mcp", help="Start the zero-dependency local MCP server on stdio")

@@ -145,6 +145,21 @@ This file records dated 30-day projections so we can look back and verify whethe
 - [x] **Full Suite + Adversarial Red-Team Verification (`53/53` + `8/8` Bench):** **53/53 unit, sandbox, Red-Team, MCP, and pytest tests passing** (`python3 -m unittest discover -s tests -v`), plus **8/8 domains in `sleepbrain bench` (`26.95s`)** including `Composite Chain & Router | Cascade->v2 ReFuse: True | Composite Route: 90.5ms`.
 
 **Next Compounding Leap for Target Date: 2027-01-07 (25 Days Left):**
-1. **`v1.4.0` — Adversarial Red-Team Gauntlet & Launch-Ready Public Proof Refresh:** Stress-test SleepBrain end-to-end against hostile multi-day schema/API/AST/MCP drift campaigns, concurrent SQLite WAL writers, and real external agent workflows, while polishing onboarding docs (`README.md`, `docs/LAUNCH_POST.md`) quietly in-repo ahead of the **January 7, 2027** public reveal.
+1. [x] **`v1.4.0` — Adversarial Red-Team Gauntlet & Launch-Ready Public Proof Refresh:** Shipped in Snapshot 12 below!
+
+---
+
+## Snapshot 12 — Logged: 2026-12-13 (`SleepBrain v1.4.0` Shipped — 25 Days Ahead of Target!) | Target Date: 2027-01-07
+- [x] **10-Vector Adversarial Red-Team Gauntlet & Core Hardening (`sandbox.py`, `llm_synthesizer.py`, `router.py`, `composite.py`, `repo_synthesizer.py`, `sdk.py`, `mcp_server.py`):**
+  - Blocked generator/coroutine/async-generator escapes (`gi_yieldfrom`, `gi_running`, `gi_suspended`, `cr_running`, `cr_await`, `ag_running`, `ag_await`) in `HardenedASTGate` & `RepoASTSafetyGate`, plus control chars & drive-colon prefixes (`C:evil.py`) in `_is_safe_repo_rel_path`.
+  - Added `ast.Dict` `None`-key extraction + lifting for `[{**r, ...}]` dict-unpacking idioms (Qwen/cloud LLMs) passing full counterfactual schema-perturbation checks.
+  - Closed payload prompt-injection trace poisoning (`route_and_run` rejects alien-schema outputs from `pending_traces`), fixed asymmetric preposition argument ordering + unquoted `into <col>` extraction + prose-homonym decoy column immunity in `SkillCostRouter`, and prevented pre-quarantined `partial_chain` calls (`llm_fn=None`) from falsely incrementing `wins`.
+  - Preserved `legacy_kw_remap` contract field bindings during composite `v1 → v2` re-fusion, rejected `bool` across all `SleepBrainEngine` integer params, and enforced finite JSON + 64-bit bounds returning `-32602` across `mcp_server.py`.
+- [x] **Unified Proof Refresh (`tests/test_v14_red_team_gauntlet.py`, `benchmarks/build_v14_report.py`, `sleepbrain_v14_proof.html`, `sleepbrain_v10_proof.html`):** Built `benchmarks/build_v14_report.py` reading strictly from real measured `v10–v13` JSON artifacts + live Gauntlet run (`8/8` PASS in `2451.4ms`).
+- [x] **Full Suite Verification:** **`61/61` unit, sandbox, Red-Team Gauntlet, MCP, and pytest tests passing (`143.15s`)**, **`sleepbrain bench` passing 8/8 domains in `32.11s` (`Cascade->v2 ReFuse: True | Composite Route: 111.31ms`, `py_compile: True`)**, plus verified `sleepbrain demo` (`101.6–104.8ms`) and `sleepbrain demo --live` (`Qwen2.5-1.5B`, `106.7–113.1ms` hits).
+
+**Next Compounding Leap for Target Date: 2027-01-07 (25 Days Left):**
+1. **`v1.5.0` — Background Dream Watch Daemon & Concurrent Multi-Agent Skill Packs (`sleepbrain watch` / `sleepbrain pack`):** Zero-blocking background Sleep worker + portable signed/contract-verified Skill Packs stress-tested under concurrent multi-process WAL writers ahead of our **January 7, 2027** public reveal.
+
 
 

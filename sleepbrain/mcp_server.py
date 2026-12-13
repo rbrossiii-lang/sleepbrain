@@ -16,6 +16,7 @@ Supported methods:
 """
 
 import json
+import math
 import os
 import sys
 import time
@@ -27,6 +28,35 @@ from sleepbrain.sdk import SleepBrainEngine
 
 
 MAX_MCP_LINE_BYTES = 10 * 1024 * 1024  # 10 MB safety cap against OOM DoS
+_MAX_SQLITE_INT = 1 << 62
+_MAX_JSON_DEPTH = 64
+
+
+def _validate_json_finite(obj: Any, path: str = "params", _depth: int = 0) -> None:
+    """Reject non-finite floats (NaN/Infinity) and excessive nesting anywhere in MCP payloads."""
+    if _depth > _MAX_JSON_DEPTH:
+        raise ValueError(f"`{path}` exceeds maximum JSON nesting depth ({_MAX_JSON_DEPTH})")
+    if isinstance(obj, float):
+        if not math.isfinite(obj):
+            raise ValueError(f"Non-finite float value `{obj}` is not valid JSON at `{path}`")
+    elif isinstance(obj, list):
+        for idx, item in enumerate(obj):
+            _validate_json_finite(item, f"{path}[{idx}]", _depth + 1)
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            if not isinstance(k, str):
+                raise ValueError(f"Non-string JSON object key at `{path}`")
+            _validate_json_finite(v, f"{path}.{k}", _depth + 1)
+
+
+def _validate_mcp_int(val: Any, field: str, min_val: Optional[int] = None) -> int:
+    if isinstance(val, bool) or not isinstance(val, int):
+        raise ValueError(f"`{field}` must be an integer")
+    if val < -_MAX_SQLITE_INT or val > _MAX_SQLITE_INT:
+        raise ValueError(f"`{field}` integer out of 64-bit SQLite bounds")
+    if min_val is not None and val < min_val:
+        raise ValueError(f"`{field}` must be >= {min_val}")
+    return val
 
 
 CORE_MCP_TOOLS: List[Dict[str, Any]] = [
@@ -196,7 +226,7 @@ class SleepBrainMCPServer:
             if method == "initialize":
                 result = {
                     "protocolVersion": "2024-11-05",
-                    "serverInfo": {"name": "sleepbrain-mcp", "version": "1.3.0"},
+                    "serverInfo": {"name": "sleepbrain-mcp", "version": "1.4.0"},
                     "capabilities": {
                         "tools": {"listChanged": True},
                         "resources": {"listChanged": False},
@@ -246,6 +276,7 @@ class SleepBrainMCPServer:
                         "id": req_id,
                         "error": {"code": -32602, "message": "Invalid params: arguments must be an object"},
                     }
+                _validate_json_finite(tool_args, path=f"{tool_name}.arguments")
                 result = self._handle_tool_call(tool_name, tool_args)
             else:
                 return {
@@ -349,8 +380,8 @@ class SleepBrainMCPServer:
             if "sample_input" not in args or "golden_output" not in args:
                 raise ValueError("Missing `sample_input` or `golden_output`")
             raw_day = args.get("day")
-            if raw_day is not None and (isinstance(raw_day, bool) or not isinstance(raw_day, int)):
-                raise ValueError("`day` must be an integer")
+            if raw_day is not None:
+                raw_day = _validate_mcp_int(raw_day, "day")
             if args.get("composite_name") is not None and not isinstance(args.get("composite_name"), str):
                 raise ValueError("`composite_name` must be a string")
             if args.get("output_contract") is not None:
@@ -375,8 +406,8 @@ class SleepBrainMCPServer:
             if "sample_input" not in args or not isinstance(args["sample_input"], (list, dict)):
                 raise ValueError("`sample_input` must be a list or object")
             raw_day = args.get("day")
-            if raw_day is not None and (isinstance(raw_day, bool) or not isinstance(raw_day, int)):
-                raise ValueError("`day` must be an integer")
+            if raw_day is not None:
+                raw_day = _validate_mcp_int(raw_day, "day")
             execute = args.get("execute", True)
             if not isinstance(execute, bool):
                 raise ValueError("`execute` must be a boolean")
@@ -443,8 +474,8 @@ class SleepBrainMCPServer:
             if input_kwargs is not None and not isinstance(input_kwargs, dict):
                 raise ValueError("`input_kwargs` must be an object")
             raw_day = args.get("day")
-            if raw_day is not None and (isinstance(raw_day, bool) or not isinstance(raw_day, int)):
-                raise ValueError("`day` must be an integer")
+            if raw_day is not None:
+                raw_day = _validate_mcp_int(raw_day, "day")
             has_exp = "expected_output" in args
             ev_id = self.engine.report_drift(
                 skill_name=args["skill_name"],
@@ -476,11 +507,7 @@ class SleepBrainMCPServer:
                 val = args.get(field, default)
                 if val is None:
                     return None
-                if isinstance(val, bool) or not isinstance(val, int):
-                    raise ValueError(f"`{field}` must be an integer")
-                if min_val is not None and val < min_val:
-                    raise ValueError(f"`{field}` must be >= {min_val}")
-                return val
+                return _validate_mcp_int(val, field, min_val=min_val)
 
             day_opt = _req_int("day", default=None)
             exp_val = _req_int("expiry_days", default=3, min_val=0)
@@ -572,8 +599,8 @@ class SleepBrainMCPServer:
                         raise ValueError(f"Keyword `{k}` must be {type(dflt).__name__}")
 
             raw_day = args.get("day")
-            if raw_day is not None and (isinstance(raw_day, bool) or not isinstance(raw_day, int)):
-                raise ValueError("`day` must be an integer")
+            if raw_day is not None:
+                raw_day = _validate_mcp_int(raw_day, "day")
             day_val = raw_day
             contract_val = args.get("contract")
             if contract_val is not None:

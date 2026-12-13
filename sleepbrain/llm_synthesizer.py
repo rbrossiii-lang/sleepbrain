@@ -71,6 +71,10 @@ class ASTLiteralExtractor:
                     a0 = node.args[0]
                     if isinstance(a0, ast.Constant) and isinstance(a0.value, str):
                         record(a0.value)
+            elif isinstance(node, ast.Dict) and any(k is None for k in node.keys):
+                for k in node.keys:
+                    if isinstance(k, ast.Constant) and isinstance(k.value, str):
+                        record(k.value)
 
         in_keys = [k for k in seen_order if k in sample_keys]
         out_only = [k for k in seen_order if k not in sample_keys]
@@ -78,7 +82,7 @@ class ASTLiteralExtractor:
 
 
 class _KeyLifterTransformer(ast.NodeTransformer):
-    """Rewrites hardcoded dict-key string literals in subscripts/.get() into parameter Names."""
+    """Rewrites hardcoded dict-key string literals in subscripts/.get()/dict literals into parameter Names."""
 
     def __init__(self, literal_to_param: Dict[str, str]):
         self.literal_to_param = literal_to_param
@@ -98,6 +102,22 @@ class _KeyLifterTransformer(ast.NodeTransformer):
                 pname = self.literal_to_param.get(node.args[0].value)
                 if pname:
                     node.args[0] = ast.Name(id=pname, ctx=ast.Load())
+        return node
+
+    def visit_Dict(self, node: ast.Dict) -> ast.AST:
+        self.generic_visit(node)
+        new_keys = []
+        changed = False
+        for k in node.keys:
+            if isinstance(k, ast.Constant) and isinstance(k.value, str):
+                pname = self.literal_to_param.get(k.value)
+                if pname:
+                    new_keys.append(ast.Name(id=pname, ctx=ast.Load()))
+                    changed = True
+                    continue
+            new_keys.append(k)
+        if changed:
+            node.keys = new_keys
         return node
 
 

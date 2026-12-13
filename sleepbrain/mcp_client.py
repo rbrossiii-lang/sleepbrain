@@ -36,7 +36,7 @@ class MCPStdioClient:
         server_cmd: Optional[Sequence[str]] = None,
         timeout_s: float = 10.0,
         client_name: str = "sleepbrain-mcp-client",
-        client_version: str = "1.3.0",
+        client_version: str = "1.4.0",
     ):
         self.workspace_dir = workspace_dir
         self.server_cmd = list(

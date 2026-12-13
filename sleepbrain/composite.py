@@ -893,12 +893,22 @@ class CompositeSkillSynthesizer:
         merged_contract: List[Dict[str, Any]] = []
         seen_rules: Set[str] = set()
         for rule in existing.output_contract or []:
-            rkey = repr(sorted(rule.items()))
+            nr = copy.deepcopy(rule)
+            if isinstance(nr.get("field"), str) and nr["field"].startswith("$"):
+                old_p = nr["field"][1:]
+                if old_p in legacy_kw_remap:
+                    nr["field"] = f"${legacy_kw_remap[old_p]}"
+            if isinstance(nr.get("keys"), list):
+                nr["keys"] = [
+                    f"${legacy_kw_remap[k[1:]]}" if isinstance(k, str) and k.startswith("$") and k[1:] in legacy_kw_remap else k
+                    for k in nr["keys"]
+                ]
+            rkey = repr(sorted(nr.items()))
             if rkey not in seen_rules:
                 if len(merged_contract) >= MAX_CONTRACT_RULES:
                     return None, f"Merged contract exceeds MAX_CONTRACT_RULES ({MAX_CONTRACT_RULES})"
                 seen_rules.add(rkey)
-                merged_contract.append(copy.deepcopy(rule))
+                merged_contract.append(nr)
         for sk, pmap, prim in zip(constituents, step_param_maps, step_primary_orig):
             try:
                 remapped = _remap_contract_for_step(

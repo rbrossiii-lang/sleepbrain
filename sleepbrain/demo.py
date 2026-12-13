@@ -62,9 +62,10 @@ def run_demo(
     model_path: str = "models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
     workspace: Optional[str] = None,
 ) -> Dict[str, Any]:
+    from sleepbrain import __version__ as _sb_ver
     mode_label = "LIVE LOCAL QWEN2.5-1.5B" if live else "DETERMINISTIC REPLAY (zero GGUF required)"
     print("=" * 76)
-    print(f"SLEEPBRAIN v1.2.0 — 6-ACT SELF-HEALING SKILL COMPILER DEMO [{mode_label}]")
+    print(f"SLEEPBRAIN v{_sb_ver} — 6-ACT SELF-HEALING SKILL COMPILER DEMO [{mode_label}]")
     print("=" * 76)
 
     own_tmp = workspace is None

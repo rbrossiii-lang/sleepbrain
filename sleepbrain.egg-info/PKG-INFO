@@ -1,6 +1,6 @@
 Metadata-Version: 2.4
 Name: sleepbrain
-Version: 1.3.0
+Version: 1.4.0
 Summary: Persistent self-compiling AI agent engine: Verify-First + Executable Code-Compiling Sleep
 Requires-Python: >=3.9
 Description-Content-Type: text/markdown

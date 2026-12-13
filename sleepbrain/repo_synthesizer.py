@@ -77,10 +77,10 @@ def _canon_repo_path(rel_path: str) -> str:
 
 
 def _is_safe_repo_rel_path(rel_path: str) -> bool:
-    if not isinstance(rel_path, str) or not rel_path or "\x00" in rel_path:
+    if not isinstance(rel_path, str) or not rel_path or any(ord(ch) < 32 or ord(ch) == 127 for ch in rel_path):
         return False
     unix = rel_path.replace("\\", "/")
-    if unix.startswith("/") or unix.startswith("~") or ".." in unix.split("/"):
+    if unix.startswith("/") or unix.startswith("~") or (len(unix) >= 2 and unix[0].isalpha() and unix[1] == ":") or ".." in unix.split("/"):
         return False
     norm = posixpath.normpath(unix)
     if norm in ("", ".", "..") or norm.startswith("../"):

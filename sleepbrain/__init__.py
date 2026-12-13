@@ -104,7 +104,7 @@ from sleepbrain.github_replay import (
 from sleepbrain.telemetry import CallRecord, CompoundingMetrics, EpochSummary, TrackedLocalQwenAdapter
 from sleepbrain.demo import run_demo
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 
 __all__ = [
     "World",
