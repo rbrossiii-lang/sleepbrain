@@ -175,6 +175,44 @@ CORE_MCP_TOOLS: List[Dict[str, Any]] = [
         "description": "Return the latest Morning Diff summary, cumulative savings, and active/quarantined skill stats.",
         "inputSchema": {"type": "object", "properties": {}},
     },
+    {
+        "name": "sleepbrain_export_pack",
+        "description": "Export active compiled skills (with automatic dependency closure) as a canonical signed `.sbpack.json` payload.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "skill_names": {"type": "array", "items": {"type": "string"}},
+                "include_dependents": {"type": "boolean", "default": False},
+                "include_telemetry": {"type": "boolean", "default": False},
+                "signing_key": {"type": "string"},
+            },
+        },
+    },
+    {
+        "name": "sleepbrain_import_pack",
+        "description": "Zero-Trust verify and import an inline `sleepbrain.pack.v1` SkillPack JSON object into this workspace.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "pack": {"type": "object"},
+                "on_conflict": {
+                    "type": "string",
+                    "enum": ["error", "skip", "overwrite", "bump_version"],
+                    "default": "error",
+                },
+                "signing_key": {"type": "string"},
+                "require_signature": {"type": "boolean", "default": False},
+                "allow_repo_skills": {"type": "boolean", "default": False},
+                "day": {"type": "integer"},
+            },
+            "required": ["pack"],
+        },
+    },
+    {
+        "name": "sleepbrain_watch_status",
+        "description": "Inspect background Dream Watch daemon state, Sleep lease holder, and pending WAL queue counts.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
 ]
 
 
@@ -185,6 +223,7 @@ class SleepBrainMCPServer:
         self.engine = SleepBrainEngine(workspace_dir=workspace_dir)
         self._handshake_complete = False
         self._pending_notifications: List[Dict[str, Any]] = []
+        self._last_catalog_digest: str = self.engine.store.get_active_catalog_digest()
 
     def handle_request(self, req: Any) -> Optional[Dict[str, Any]]:
         if not isinstance(req, dict):
@@ -213,6 +252,7 @@ class SleepBrainMCPServer:
         if req_id is None:
             if method == "notifications/initialized":
                 self._handshake_complete = True
+                self._last_catalog_digest = self.engine.store.get_active_catalog_digest()
             return None
 
         if not isinstance(params, dict):
@@ -226,15 +266,17 @@ class SleepBrainMCPServer:
             if method == "initialize":
                 result = {
                     "protocolVersion": "2024-11-05",
-                    "serverInfo": {"name": "sleepbrain-mcp", "version": "1.4.0"},
+                    "serverInfo": {"name": "sleepbrain-mcp", "version": "1.5.0"},
                     "capabilities": {
                         "tools": {"listChanged": True},
                         "resources": {"listChanged": False},
                     },
                 }
             elif method == "ping":
+                self._sync_external_catalog_change()
                 result = {}
             elif method == "tools/list":
+                self._last_catalog_digest = self.engine.store.get_active_catalog_digest()
                 dynamic_tools = self.engine.export_tool_schemas(fmt="mcp")
                 result = {"tools": CORE_MCP_TOOLS + dynamic_tools}
             elif method == "resources/list":
@@ -255,11 +297,17 @@ class SleepBrainMCPServer:
                             "name": "Skill Store Telemetry & Drift Queue",
                             "mimeType": "application/json",
                         },
+                        {
+                            "uri": "sleepbrain://watch_status",
+                            "name": "Background Dream Watch Status & Lease",
+                            "mimeType": "application/json",
+                        },
                     ]
                 }
             elif method == "resources/read":
                 result = self._handle_resource_read(params.get("uri", ""))
             elif method == "tools/call":
+                self._sync_external_catalog_change()
                 tool_name = params.get("name")
                 tool_args = params.get("arguments")
                 if not isinstance(tool_name, str) or not tool_name:
@@ -343,13 +391,28 @@ class SleepBrainMCPServer:
                 ],
             }
             return {"contents": [{"uri": uri, "mimeType": "application/json", "text": json.dumps(payload, indent=2)}]}
+        if uri == "sleepbrain://watch_status":
+            payload = self.engine.watch_status()
+            return {"contents": [{"uri": uri, "mimeType": "application/json", "text": json.dumps(payload, indent=2)}]}
         raise ValueError(f"Unknown resource URI: {uri}")
 
+    def _sync_external_catalog_change(self):
+        cur = self.engine.store.get_active_catalog_digest()
+        if cur != self._last_catalog_digest:
+            self._last_catalog_digest = cur
+            self._queue_list_changed_if_ready()
+
     def _queue_list_changed_if_ready(self):
+        self._last_catalog_digest = self.engine.store.get_active_catalog_digest()
         if self._handshake_complete:
-            self._pending_notifications.append(
-                {"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}
+            already = any(
+                n.get("method") == "notifications/tools/list_changed"
+                for n in self._pending_notifications
             )
+            if not already:
+                self._pending_notifications.append(
+                    {"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}
+                )
 
     def _handle_tool_call(self, name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         if name == "sleepbrain_record_trace":
@@ -548,6 +611,62 @@ class SleepBrainMCPServer:
                 "last_diff": latest or (self.engine.last_diff.to_dict() if self.engine.last_diff else None),
             }
 
+        elif name == "sleepbrain_export_pack":
+            def _req_bool(key: str, default: bool = False) -> bool:
+                v = args.get(key, default)
+                if not isinstance(v, bool):
+                    raise ValueError(f"`{key}` must be a boolean")
+                return v
+
+            sk_names = args.get("skill_names")
+            if sk_names is not None and (
+                not isinstance(sk_names, list) or any(not isinstance(x, str) for x in sk_names)
+            ):
+                raise ValueError("`skill_names` must be an array of strings")
+            signing_key = args.get("signing_key")
+            if signing_key is not None and not isinstance(signing_key, str):
+                raise ValueError("`signing_key` must be a string")
+            payload = self.engine.export_pack(
+                skill_names=sk_names,
+                output_path=None,
+                include_dependents=_req_bool("include_dependents", False),
+                include_telemetry=_req_bool("include_telemetry", False),
+                signing_key=signing_key,
+            )
+
+        elif name == "sleepbrain_import_pack":
+            def _req_bool_imp(key: str, default: bool = False) -> bool:
+                v = args.get(key, default)
+                if not isinstance(v, bool):
+                    raise ValueError(f"`{key}` must be a boolean")
+                return v
+
+            pack_obj = args.get("pack")
+            if not isinstance(pack_obj, dict):
+                raise ValueError("`pack` must be an inline JSON SkillPack object (file paths not permitted over MCP)")
+            on_conflict = args.get("on_conflict", "error")
+            if not isinstance(on_conflict, str):
+                raise ValueError("`on_conflict` must be a string")
+            signing_key = args.get("signing_key")
+            if signing_key is not None and not isinstance(signing_key, str):
+                raise ValueError("`signing_key` must be a string")
+            raw_day = args.get("day")
+            if raw_day is not None:
+                raw_day = _validate_mcp_int(raw_day, "day", min_val=1)
+            payload = self.engine.import_pack(
+                pack_or_path=pack_obj,
+                on_conflict=on_conflict,
+                signing_key=signing_key,
+                require_signature=_req_bool_imp("require_signature", False),
+                allow_repo_skills=_req_bool_imp("allow_repo_skills", False),
+                day=raw_day,
+            )
+            if payload.get("imported") or payload.get("quarantined_dependents") or payload.get("refused_dependents"):
+                self._queue_list_changed_if_ready()
+
+        elif name == "sleepbrain_watch_status":
+            payload = self.engine.watch_status()
+
         elif name.startswith("skill:"):
             skill_name = name[len("skill:"):]
             sk = self.engine.store.get(skill_name)
@@ -584,8 +703,10 @@ class SleepBrainMCPServer:
             for k, v in merged_kw.items():
                 if k not in allowed_kw:
                     raise ValueError(f"Unknown keyword argument `{k}` for `{name}`")
-                if k in defaults and defaults[k] is not None and v is not None:
+                if k in defaults and defaults[k] is not None:
                     dflt = defaults[k]
+                    if v is None:
+                        raise ValueError(f"Keyword `{k}` must be {type(dflt).__name__} (not null)")
                     if isinstance(dflt, bool):
                         if not isinstance(v, bool):
                             raise ValueError(f"Keyword `{k}` must be boolean")
@@ -617,7 +738,9 @@ class SleepBrainMCPServer:
                 skill_kwargs=merged_kw,
             )
             elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
-            quarantined = msg.startswith("QUARANTINED")
+            quarantined = bool(
+                not ok and (msg.startswith("QUARANTINED") or "quarantined" in msg.lower())
+            )
             if quarantined:
                 self._queue_list_changed_if_ready()
             updated = self.engine.store.get(skill_name)
@@ -633,7 +756,7 @@ class SleepBrainMCPServer:
             raise ValueError(f"Unknown tool: {name}")
 
         return {
-            "content": [{"type": "text", "text": json.dumps(payload)}],
+            "content": [{"type": "text", "text": json.dumps(payload, allow_nan=False)}],
             "isError": (name.startswith("skill:") and not payload.get("ok", True)),
         }
 

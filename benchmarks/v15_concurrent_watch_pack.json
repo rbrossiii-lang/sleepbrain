@@ -1,0 +1,45 @@
+{
+  "version": "1.5.0",
+  "benchmark": "v15_concurrent_watch_pack",
+  "local_spend_usd": 0.0,
+  "multiprocess_wal_concurrency": {
+    "os_processes": 4,
+    "concurrent_wake_calls": 40,
+    "persisted_wins": 40,
+    "zero_lost_telemetry": true,
+    "sqlite_busy_or_worker_errors": 0,
+    "auto_compiled_during_watch": true,
+    "auto_fused_during_watch": true,
+    "wake_p50_ms": 79.05,
+    "wake_p95_ms": 89.98,
+    "wall_s": 2.18,
+    "local_spend_usd": 0.0
+  },
+  "portable_skill_pack": {
+    "deterministic_byte_identical": true,
+    "exported_skills_with_closure": [
+      "clean_dept",
+      "parse_eur_price",
+      "eur_and_dept"
+    ],
+    "export_ms": 13.65,
+    "zero_trust_verify_and_import_ms": 964.43,
+    "post_import_exec_ok": true,
+    "post_import_exec_ms": 81.79,
+    "red_team_attacks_blocked": 8,
+    "red_team_attacks_total": 8,
+    "local_spend_usd": 0.0
+  },
+  "multi_framework_runtime": {
+    "openai_pre_drift_ok": true,
+    "openai_pre_drift_ms": 77.85,
+    "anthropic_caught_drift_and_quarantined": true,
+    "openai_blocked_by_shared_quarantine": true,
+    "watch_daemon_healed_and_refused_composite_ms": 612.14,
+    "langgraph_post_heal_composite_ok": true,
+    "langgraph_post_heal_ms": 86.52,
+    "mcp_post_heal_ok": true,
+    "mcp_post_heal_ms": 78.58,
+    "local_spend_usd": 0.0
+  }
+}

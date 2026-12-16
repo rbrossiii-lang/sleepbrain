@@ -17,16 +17,22 @@ Key properties:
 import builtins
 from dataclasses import dataclass, field
 import datetime
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - non-POSIX fallback
+    fcntl = None  # type: ignore[assignment]
 import hashlib
 import json
 import keyword
 import math
 import os
+import random
 import re
 import sqlite3
 import tempfile
 import threading
-from typing import Any, Dict, List, Optional, Set, Tuple
+import time
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 
 _RESERVED_SKILL_NAMES: Set[str] = (
@@ -184,24 +190,118 @@ class ChainTraceRecord:
     status: str = "pending"
 
 
+def _is_sqlite_busy(exc: BaseException) -> bool:
+    msg = str(exc).lower()
+    return "locked" in msg or "busy" in msg
+
+
 class SkillStore:
-    """Thread-safe SQLite (WAL) persistent store for verified Sleep-compiled Python skills."""
+    """Thread- & multi-process-safe SQLite (WAL) persistent store for verified Sleep-compiled Python skills."""
 
     def __init__(self, db_path: str = ":memory:"):
         self.db_path = db_path
+        self._is_memory = db_path == ":memory:"
         self._lock = threading.RLock()
-        if db_path != ":memory:":
+        self._tx_depth = 0
+        if not self._is_memory:
             parent = os.path.dirname(os.path.abspath(db_path))
             if parent:
                 os.makedirs(parent, exist_ok=True)
-        self.conn = sqlite3.connect(db_path, timeout=10.0, check_same_thread=False)
+        self.conn = sqlite3.connect(
+            db_path,
+            timeout=15.0,
+            check_same_thread=False,
+            isolation_level=None,
+        )
         self.conn.row_factory = sqlite3.Row
-        with self._lock:
-            self.conn.execute("PRAGMA busy_timeout=5000;")
-            if db_path != ":memory:":
-                self.conn.execute("PRAGMA journal_mode=WAL;")
-                self.conn.execute("PRAGMA synchronous=NORMAL;")
-            self._init_schema()
+        self._configure_pragmas()
+        self._run_write_tx(self._init_schema)
+
+    def _configure_pragmas(self, max_wait_s: float = 15.0):
+        deadline = time.monotonic() + max_wait_s
+        attempt = 0
+        while True:
+            with self._lock:
+                try:
+                    self.conn.execute("PRAGMA busy_timeout=15000;")
+                    if not self._is_memory:
+                        self.conn.execute("PRAGMA journal_mode=WAL;")
+                        self.conn.execute("PRAGMA synchronous=NORMAL;")
+                    return
+                except sqlite3.OperationalError as exc:
+                    if not _is_sqlite_busy(exc) or time.monotonic() >= deadline:
+                        raise
+            time.sleep(min(0.15, 0.005 * (1.5 ** min(attempt, 10))) + random.uniform(0.0, 0.01))
+            attempt += 1
+
+    def _run_write_tx(self, fn: Callable[[], Any], max_wait_s: float = 15.0) -> Any:
+        deadline = time.monotonic() + max_wait_s
+        attempt = 0
+        while True:
+            with self._lock:
+                if self._tx_depth > 0:
+                    return fn()
+                try:
+                    self.conn.execute("BEGIN IMMEDIATE")
+                except sqlite3.OperationalError as exc:
+                    if not _is_sqlite_busy(exc) or time.monotonic() >= deadline:
+                        raise
+                else:
+                    self._tx_depth += 1
+                    try:
+                        res = fn()
+                        self.conn.execute("COMMIT")
+                        return res
+                    except sqlite3.OperationalError as exc:
+                        try:
+                            self.conn.execute("ROLLBACK")
+                        except sqlite3.Error:
+                            pass
+                        if not _is_sqlite_busy(exc) or time.monotonic() >= deadline:
+                            raise
+                    except BaseException:
+                        try:
+                            self.conn.execute("ROLLBACK")
+                        except sqlite3.Error:
+                            pass
+                        raise
+                    finally:
+                        self._tx_depth -= 1
+            time.sleep(min(0.15, 0.005 * (1.5 ** min(attempt, 10))) + random.uniform(0.0, 0.01))
+            attempt += 1
+
+    def _run_read(self, fn: Callable[[], Any], max_wait_s: float = 10.0) -> Any:
+        deadline = time.monotonic() + max_wait_s
+        attempt = 0
+        while True:
+            with self._lock:
+                try:
+                    return fn()
+                except sqlite3.OperationalError as exc:
+                    if not _is_sqlite_busy(exc) or time.monotonic() >= deadline:
+                        raise
+            time.sleep(min(0.1, 0.004 * (1.5 ** min(attempt, 8))) + random.uniform(0.0, 0.008))
+            attempt += 1
+
+    def _safe_add_col(self, table: str, col_name: str, col_ddl: str):
+        cols = {
+            r["name"]
+            for r in self.conn.execute(f"PRAGMA table_info({table})").fetchall()
+        }
+        if col_name not in cols:
+            try:
+                self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_ddl}")
+            except sqlite3.OperationalError as exc:
+                if "duplicate column name" not in str(exc).lower():
+                    raise
+
+    def _bump_mutation_seq_unlocked(self):
+        self.conn.execute(
+            """
+            INSERT INTO engine_state (key, value) VALUES ('mutation_seq', '1')
+            ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT)
+            """
+        )
 
     def _init_schema(self):
         self.conn.execute(
@@ -233,39 +333,14 @@ class SkillStore:
             )
             """
         )
-        # Safe forward migration for existing v1.0/v1.1/v1.2 SQLite DBs
-        cols = {
-            r["name"]
-            for r in self.conn.execute("PRAGMA table_info(skills)").fetchall()
-        }
-        if "output_contract" not in cols:
-            self.conn.execute(
-                "ALTER TABLE skills ADD COLUMN output_contract TEXT NOT NULL DEFAULT '[]'"
-            )
-        if "is_repo" not in cols:
-            self.conn.execute(
-                "ALTER TABLE skills ADD COLUMN is_repo INTEGER NOT NULL DEFAULT 0"
-            )
-        if "last_win_tokens" not in cols:
-            self.conn.execute(
-                "ALTER TABLE skills ADD COLUMN last_win_tokens INTEGER NOT NULL DEFAULT 0"
-            )
-        if "last_win_ms" not in cols:
-            self.conn.execute(
-                "ALTER TABLE skills ADD COLUMN last_win_ms REAL NOT NULL DEFAULT 0.0"
-            )
-        if "depth" not in cols:
-            self.conn.execute(
-                "ALTER TABLE skills ADD COLUMN depth INTEGER NOT NULL DEFAULT 1"
-            )
-        if "dependencies" not in cols:
-            self.conn.execute(
-                "ALTER TABLE skills ADD COLUMN dependencies TEXT NOT NULL DEFAULT '[]'"
-            )
-        if "composite_steps" not in cols:
-            self.conn.execute(
-                "ALTER TABLE skills ADD COLUMN composite_steps TEXT NOT NULL DEFAULT '[]'"
-            )
+        # Safe forward migration for existing v1.0/v1.1/v1.2/v1.3 SQLite DBs
+        self._safe_add_col("skills", "output_contract", "TEXT NOT NULL DEFAULT '[]'")
+        self._safe_add_col("skills", "is_repo", "INTEGER NOT NULL DEFAULT 0")
+        self._safe_add_col("skills", "last_win_tokens", "INTEGER NOT NULL DEFAULT 0")
+        self._safe_add_col("skills", "last_win_ms", "REAL NOT NULL DEFAULT 0.0")
+        self._safe_add_col("skills", "depth", "INTEGER NOT NULL DEFAULT 1")
+        self._safe_add_col("skills", "dependencies", "TEXT NOT NULL DEFAULT '[]'")
+        self._safe_add_col("skills", "composite_steps", "TEXT NOT NULL DEFAULT '[]'")
 
         self.conn.execute(
             """
@@ -278,10 +353,15 @@ class SkillStore:
                 skill_name TEXT,
                 output_contract TEXT NOT NULL DEFAULT '[]',
                 status TEXT NOT NULL DEFAULT 'pending',
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                claim_owner TEXT,
+                claimed_at REAL
             )
             """
         )
+        self._safe_add_col("pending_traces", "claim_owner", "TEXT")
+        self._safe_add_col("pending_traces", "claimed_at", "REAL")
+
         self.conn.execute(
             """
             CREATE TABLE IF NOT EXISTS drift_events (
@@ -295,10 +375,15 @@ class SkillStore:
                 expected_output TEXT,
                 has_expected_output INTEGER NOT NULL DEFAULT 0,
                 status TEXT NOT NULL DEFAULT 'pending',
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                claim_owner TEXT,
+                claimed_at REAL
             )
             """
         )
+        self._safe_add_col("drift_events", "claim_owner", "TEXT")
+        self._safe_add_col("drift_events", "claimed_at", "REAL")
+
         self.conn.execute(
             """
             CREATE TABLE IF NOT EXISTS execution_chains (
@@ -311,10 +396,15 @@ class SkillStore:
                 output_contract TEXT NOT NULL DEFAULT '[]',
                 day INTEGER NOT NULL DEFAULT 1,
                 status TEXT NOT NULL DEFAULT 'pending',
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                claim_owner TEXT,
+                claimed_at REAL
             )
             """
         )
+        self._safe_add_col("execution_chains", "claim_owner", "TEXT")
+        self._safe_add_col("execution_chains", "claimed_at", "REAL")
+
         self.conn.execute(
             """
             CREATE TABLE IF NOT EXISTS morning_diffs (
@@ -333,14 +423,189 @@ class SkillStore:
             )
             """
         )
-        self.conn.commit()
+        self.conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS consolidation_leases (
+                lease_name TEXT PRIMARY KEY,
+                owner_id TEXT NOT NULL,
+                pid INTEGER NOT NULL,
+                acquired_at REAL NOT NULL,
+                heartbeat_at REAL NOT NULL,
+                expires_at REAL NOT NULL
+            )
+            """
+        )
 
     def close(self):
         with self._lock:
             self.conn.close()
 
+    def wal_checkpoint(self, mode: str = "PASSIVE") -> bool:
+        if self._is_memory:
+            return True
+        safe_mode = mode.upper() if mode.upper() in ("PASSIVE", "FULL", "RESTART", "TRUNCATE") else "PASSIVE"
+        def _op():
+            self.conn.execute(f"PRAGMA wal_checkpoint({safe_mode});")
+            return True
+        return bool(self._run_read(_op))
+
+    def get_mutation_seq(self) -> int:
+        def _op():
+            row = self.conn.execute(
+                "SELECT value FROM engine_state WHERE key = 'mutation_seq'"
+            ).fetchone()
+            if row is None:
+                return 0
+            try:
+                return int(row["value"])
+            except (TypeError, ValueError):
+                return 0
+        return int(self._run_read(_op))
+
+    def get_active_catalog_digest(self) -> str:
+        def _op():
+            rows = self.conn.execute(
+                "SELECT name, version, status, sha256 FROM skills ORDER BY name ASC"
+            ).fetchall()
+            sig = [(r["name"], int(r["version"]), r["status"], r["sha256"]) for r in rows]
+            return hashlib.sha256(json.dumps(sig).encode("utf-8")).hexdigest()[:16]
+        return str(self._run_read(_op))
+
+    def get_pending_counts(self) -> Dict[str, int]:
+        def _op():
+            pt = self.conn.execute(
+                "SELECT COUNT(*) AS c FROM pending_traces WHERE status = 'pending'"
+            ).fetchone()["c"]
+            pc = self.conn.execute(
+                "SELECT COUNT(*) AS c FROM execution_chains WHERE status = 'pending'"
+            ).fetchone()["c"]
+            pd_all = self.conn.execute(
+                "SELECT COUNT(*) AS c FROM drift_events WHERE status = 'pending'"
+            ).fetchone()["c"]
+            pd_ready = self.conn.execute(
+                "SELECT COUNT(*) AS c FROM drift_events WHERE status = 'pending' AND healed_wake_code IS NOT NULL AND has_expected_output = 1"
+            ).fetchone()["c"]
+            proc_t = self.conn.execute(
+                "SELECT COUNT(*) AS c FROM pending_traces WHERE status = 'processing'"
+            ).fetchone()["c"]
+            proc_c = self.conn.execute(
+                "SELECT COUNT(*) AS c FROM execution_chains WHERE status = 'processing'"
+            ).fetchone()["c"]
+            proc_d = self.conn.execute(
+                "SELECT COUNT(*) AS c FROM drift_events WHERE status = 'processing'"
+            ).fetchone()["c"]
+            q_comp = self.conn.execute(
+                "SELECT COUNT(*) AS c FROM skills WHERE status = 'quarantined' AND depth >= 2"
+            ).fetchone()["c"]
+            return {
+                "pending_traces": int(pt),
+                "pending_chains": int(pc),
+                "pending_drifts": int(pd_all),
+                "pending_healable_drifts": int(pd_ready),
+                "quarantined_composites": int(q_comp),
+                "processing_claims": int(proc_t + proc_c + proc_d),
+            }
+        return self._run_read(_op)
+
+    def get_watch_snapshot(self) -> Dict[str, Any]:
+        """
+        Return pending counts, actionable quarantined composite count, mutation_seq,
+        current_day, and catalog_digest from ONE atomic SQLite WAL MVCC snapshot.
+        Eliminates pre/post-mutation snapshot skew across concurrent Wake & Watch workers.
+        """
+        def _op() -> Dict[str, Any]:
+            self.conn.execute("BEGIN")
+            try:
+                pt = self.conn.execute(
+                    "SELECT COUNT(*) AS c FROM pending_traces WHERE status = 'pending'"
+                ).fetchone()["c"]
+                pc = self.conn.execute(
+                    "SELECT COUNT(*) AS c FROM execution_chains WHERE status = 'pending'"
+                ).fetchone()["c"]
+                pd_all = self.conn.execute(
+                    "SELECT COUNT(*) AS c FROM drift_events WHERE status = 'pending'"
+                ).fetchone()["c"]
+                pd_ready = self.conn.execute(
+                    "SELECT COUNT(*) AS c FROM drift_events WHERE status = 'pending' AND healed_wake_code IS NOT NULL AND has_expected_output = 1"
+                ).fetchone()["c"]
+                proc_t = self.conn.execute(
+                    "SELECT COUNT(*) AS c FROM pending_traces WHERE status = 'processing'"
+                ).fetchone()["c"]
+                proc_c = self.conn.execute(
+                    "SELECT COUNT(*) AS c FROM execution_chains WHERE status = 'processing'"
+                ).fetchone()["c"]
+                proc_d = self.conn.execute(
+                    "SELECT COUNT(*) AS c FROM drift_events WHERE status = 'processing'"
+                ).fetchone()["c"]
+                seq_row = self.conn.execute(
+                    "SELECT value FROM engine_state WHERE key = 'mutation_seq'"
+                ).fetchone()
+                try:
+                    seq = int(seq_row["value"]) if seq_row is not None else 0
+                except (TypeError, ValueError):
+                    seq = 0
+                day_row = self.conn.execute(
+                    "SELECT value FROM engine_state WHERE key = 'current_day'"
+                ).fetchone()
+                try:
+                    cur_day = max(1, int(day_row["value"])) if day_row is not None else 1
+                except (TypeError, ValueError):
+                    cur_day = 1
+                rows = self.conn.execute(
+                    "SELECT name, version, status, sha256, depth, composite_steps FROM skills ORDER BY name ASC"
+                ).fetchall()
+                sig = [(r["name"], int(r["version"]), r["status"], r["sha256"]) for r in rows]
+                digest = hashlib.sha256(json.dumps(sig).encode("utf-8")).hexdigest()[:16]
+
+                by_name = {r["name"]: r for r in rows}
+                q_comp_total = 0
+                q_comp_ready = 0
+                for r in rows:
+                    if int(r["depth"]) >= 2 and r["status"] == "quarantined":
+                        q_comp_total += 1
+                        try:
+                            steps = json.loads(r["composite_steps"] or "[]")
+                        except Exception:
+                            steps = []
+                        if steps and all(isinstance(sm, dict) for sm in steps):
+                            all_deps_ok = True
+                            dep_changed = False
+                            for sm in steps:
+                                drec = by_name.get(sm.get("skill", ""))
+                                if drec is None or drec["status"] != "active":
+                                    all_deps_ok = False
+                                    break
+                                if int(drec["version"]) != sm.get("version"):
+                                    dep_changed = True
+                            if all_deps_ok and dep_changed:
+                                q_comp_ready += 1
+
+                self.conn.execute("COMMIT")
+                return {
+                    "pending": {
+                        "pending_traces": int(pt),
+                        "pending_chains": int(pc),
+                        "pending_drifts": int(pd_all),
+                        "pending_healable_drifts": int(pd_ready),
+                        "quarantined_composites": int(q_comp_total),
+                        "quarantined_ready_composites": int(q_comp_ready),
+                        "processing_claims": int(proc_t + proc_c + proc_d),
+                    },
+                    "mutation_seq": seq,
+                    "current_day": cur_day,
+                    "catalog_digest": digest,
+                }
+            except BaseException:
+                try:
+                    self.conn.execute("ROLLBACK")
+                except sqlite3.Error:
+                    pass
+                raise
+
+        return self._run_read(_op)
+
     def get_current_day(self, default: int = 1) -> int:
-        with self._lock:
+        def _op():
             row = self.conn.execute(
                 "SELECT value FROM engine_state WHERE key = 'current_day'"
             ).fetchone()
@@ -350,9 +615,10 @@ class SkillStore:
                 return max(1, int(row["value"]))
             except (TypeError, ValueError):
                 return default
+        return int(self._run_read(_op))
 
     def set_current_day(self, day: int):
-        with self._lock:
+        def _op():
             self.conn.execute(
                 """
                 INSERT INTO engine_state (key, value) VALUES ('current_day', ?)
@@ -360,12 +626,134 @@ class SkillStore:
                 """,
                 (str(max(1, int(day))),),
             )
-            self.conn.commit()
+            self._bump_mutation_seq_unlocked()
+        self._run_write_tx(_op)
 
-    def upsert(self, skill: SkillRecord):
+    def set_watch_state(self, state: Dict[str, Any]):
+        payload = json.dumps(state)
+        def _op():
+            self.conn.execute(
+                """
+                INSERT INTO engine_state (key, value) VALUES ('watch_state', ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                """,
+                (payload,),
+            )
+        self._run_write_tx(_op)
+
+    def get_watch_state(self) -> Optional[Dict[str, Any]]:
+        def _op():
+            row = self.conn.execute(
+                "SELECT value FROM engine_state WHERE key = 'watch_state'"
+            ).fetchone()
+            if row is None:
+                return None
+            try:
+                return json.loads(row["value"])
+            except Exception:
+                return None
+        return self._run_read(_op)
+
+    # ------------------------------------------------------------------
+    # Cross-Process Consolidation Leases
+    # ------------------------------------------------------------------
+    def acquire_lease(self, lease_name: str, owner_id: str, ttl_s: float = 60.0) -> bool:
+        ttl = max(1.0, float(ttl_s))
+        pid = os.getpid()
+        def _op():
+            now = time.time()
+            row = self.conn.execute(
+                "SELECT owner_id, expires_at FROM consolidation_leases WHERE lease_name = ?",
+                (lease_name,),
+            ).fetchone()
+            if row is not None and row["owner_id"] != owner_id and float(row["expires_at"]) > now:
+                return False
+            self.conn.execute(
+                """
+                INSERT INTO consolidation_leases (
+                    lease_name, owner_id, pid, acquired_at, heartbeat_at, expires_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(lease_name) DO UPDATE SET
+                    owner_id=excluded.owner_id,
+                    pid=excluded.pid,
+                    acquired_at=CASE
+                        WHEN consolidation_leases.owner_id = excluded.owner_id THEN consolidation_leases.acquired_at
+                        ELSE excluded.acquired_at
+                    END,
+                    heartbeat_at=excluded.heartbeat_at,
+                    expires_at=excluded.expires_at
+                """,
+                (lease_name, owner_id, pid, now, now, now + ttl),
+            )
+            return True
+        return bool(self._run_write_tx(_op))
+
+    def renew_lease(self, lease_name: str, owner_id: str, ttl_s: float = 60.0) -> bool:
+        ttl = max(1.0, float(ttl_s))
+        def _op():
+            now = time.time()
+            cur = self.conn.execute(
+                """
+                UPDATE consolidation_leases
+                SET heartbeat_at = ?, expires_at = ?
+                WHERE lease_name = ? AND owner_id = ?
+                """,
+                (now, now + ttl, lease_name, owner_id),
+            )
+            return cur.rowcount > 0
+        return bool(self._run_write_tx(_op))
+
+    def release_lease(self, lease_name: str, owner_id: str):
+        def _op():
+            self.conn.execute(
+                "DELETE FROM consolidation_leases WHERE lease_name = ? AND owner_id = ?",
+                (lease_name, owner_id),
+            )
+        self._run_write_tx(_op)
+
+    def get_lease(self, lease_name: str) -> Optional[Dict[str, Any]]:
+        def _op():
+            row = self.conn.execute(
+                "SELECT * FROM consolidation_leases WHERE lease_name = ?",
+                (lease_name,),
+            ).fetchone()
+            if row is None:
+                return None
+            return {
+                "lease_name": row["lease_name"],
+                "owner_id": row["owner_id"],
+                "pid": int(row["pid"]),
+                "acquired_at": float(row["acquired_at"]),
+                "heartbeat_at": float(row["heartbeat_at"]),
+                "expires_at": float(row["expires_at"]),
+                "expired": float(row["expires_at"]) <= time.time(),
+            }
+        return self._run_read(_op)
+
+    def upsert(self, skill: SkillRecord, preserve_live_telemetry: bool = False):
         validate_skill_name(skill.name)
         skill.sha256 = hashlib.sha256(skill.source_code.encode("utf-8")).hexdigest()[:16]
-        with self._lock:
+        def _op():
+            uses_val = skill.uses
+            wins_val = skill.wins
+            fail_val = skill.failures
+            tok_val = int(skill.tokens_saved)
+            ms_val = float(skill.ms_saved)
+            lwt_val = int(skill.last_win_tokens)
+            lwm_val = float(skill.last_win_ms)
+            if preserve_live_telemetry:
+                live = self.conn.execute(
+                    "SELECT uses, wins, failures, tokens_saved, ms_saved, last_win_tokens, last_win_ms FROM skills WHERE name = ?",
+                    (skill.name,),
+                ).fetchone()
+                if live is not None:
+                    uses_val = max(int(live["uses"]), uses_val)
+                    wins_val = max(int(live["wins"]), wins_val)
+                    fail_val = max(int(live["failures"]), fail_val)
+                    tok_val = max(int(live["tokens_saved"]), tok_val)
+                    ms_val = max(float(live["ms_saved"]), ms_val)
+                    lwt_val = int(live["last_win_tokens"])
+                    lwm_val = float(live["last_win_ms"])
             self.conn.execute(
                 """
                 INSERT INTO skills (
@@ -409,22 +797,261 @@ class SkillStore:
                     json.dumps([e.to_dict() for e in skill.evidence]),
                     json.dumps(skill.output_contract or []),
                     skill.status,
-                    skill.uses,
-                    skill.wins,
-                    skill.failures,
-                    skill.tokens_saved,
-                    skill.ms_saved,
+                    uses_val,
+                    wins_val,
+                    fail_val,
+                    tok_val,
+                    ms_val,
                     skill.created_day,
                     skill.last_used_day,
                     1 if skill.is_repo else 0,
-                    int(skill.last_win_tokens),
-                    float(skill.last_win_ms),
+                    lwt_val,
+                    lwm_val,
                     max(1, int(skill.depth)),
                     json.dumps(list(skill.dependencies or [])),
                     json.dumps(list(skill.composite_steps or [])),
                 ),
             )
-            self.conn.commit()
+            self._bump_mutation_seq_unlocked()
+        self._run_write_tx(_op)
+
+    def promote_healed_skill(
+        self,
+        skill: SkillRecord,
+        expected_version: int,
+        expected_dep_versions: Optional[Dict[str, int]] = None,
+        resolved_event_ids: Optional[List[int]] = None,
+        claim_owner: Optional[str] = None,
+    ) -> Tuple[bool, str]:
+        """
+        Atomically promote a healed or re-fused skill inside BEGIN IMMEDIATE:
+          - Rejects promotion if the skill's version changed concurrently (CAS).
+          - Rejects promotion if any dependency ceased to be `active` or upgraded mid-verification.
+          - Rejects promotion if a newer unresolved `pending` drift event arrived for this skill.
+          - Preserves live concurrent telemetry counters (`uses`, `wins`, `failures`, `tokens_saved`, `ms_saved`).
+          - Resolves ONLY the specified claimed `resolved_event_ids`.
+        """
+        validate_skill_name(skill.name)
+        skill.sha256 = hashlib.sha256(skill.source_code.encode("utf-8")).hexdigest()[:16]
+        ev_ids = [int(eid) for eid in (resolved_event_ids or []) if eid is not None]
+
+        def _op() -> Tuple[bool, str]:
+            cur = self.conn.execute("SELECT * FROM skills WHERE name = ?", (skill.name,)).fetchone()
+            if cur is None:
+                return False, "skill_missing"
+            if int(cur["version"]) != int(expected_version):
+                return False, f"version_conflict:{cur['version']}!={expected_version}"
+
+            if expected_dep_versions:
+                for dep_name, dep_ver in expected_dep_versions.items():
+                    drow = self.conn.execute(
+                        "SELECT status, version FROM skills WHERE name = ?",
+                        (dep_name,),
+                    ).fetchone()
+                    if drow is None or drow["status"] != "active" or int(drow["version"]) != int(dep_ver):
+                        return False, f"dependency_stale:{dep_name}"
+
+            # Verify claimed drift events are still actively held by this claim_owner
+            unique_ev_ids = sorted(set(ev_ids))
+            if unique_ev_ids and claim_owner:
+                placeholders = ",".join("?" for _ in unique_ev_ids)
+                held = self.conn.execute(
+                    f"SELECT COUNT(*) AS c FROM drift_events WHERE id IN ({placeholders}) AND status = 'processing' AND claim_owner = ?",
+                    (*unique_ev_ids, claim_owner),
+                ).fetchone()["c"]
+                if int(held) != len(unique_ev_ids):
+                    return False, "claim_lost"
+
+            # Check if a newer un-claimed pending drift event arrived after our claim
+            max_eid = max(unique_ev_ids) if unique_ev_ids else None
+            if max_eid is not None:
+                newer = self.conn.execute(
+                    "SELECT id FROM drift_events WHERE skill_name = ? AND status = 'pending' AND id > ? LIMIT 1",
+                    (skill.name, max_eid),
+                ).fetchone()
+            else:
+                newer = self.conn.execute(
+                    "SELECT id FROM drift_events WHERE skill_name = ? AND status = 'pending' LIMIT 1",
+                    (skill.name,),
+                ).fetchone()
+            if newer is not None:
+                return False, "concurrent_drift_arrived"
+
+            self.conn.execute(
+                """
+                UPDATE skills
+                SET version = ?,
+                    sha256 = ?,
+                    signature = ?,
+                    docstring = ?,
+                    source_code = ?,
+                    input_schema_keys = ?,
+                    evidence = ?,
+                    output_contract = ?,
+                    status = ?,
+                    last_used_day = MAX(last_used_day, ?),
+                    is_repo = ?,
+                    depth = ?,
+                    dependencies = ?,
+                    composite_steps = ?,
+                    last_win_tokens = 0,
+                    last_win_ms = 0.0
+                WHERE name = ? AND version = ?
+                """,
+                (
+                    skill.version,
+                    skill.sha256,
+                    skill.signature,
+                    skill.docstring,
+                    skill.source_code,
+                    json.dumps(skill.input_schema_keys),
+                    json.dumps([e.to_dict() for e in skill.evidence]),
+                    json.dumps(skill.output_contract or []),
+                    skill.status,
+                    skill.last_used_day,
+                    1 if skill.is_repo else 0,
+                    max(1, int(skill.depth)),
+                    json.dumps(list(skill.dependencies or [])),
+                    json.dumps(list(skill.composite_steps or [])),
+                    skill.name,
+                    int(expected_version),
+                ),
+            )
+            if unique_ev_ids:
+                placeholders = ",".join("?" for _ in unique_ev_ids)
+                if claim_owner:
+                    self.conn.execute(
+                        f"UPDATE drift_events SET status = 'resolved', claim_owner = NULL, claimed_at = NULL WHERE id IN ({placeholders}) AND status = 'processing' AND claim_owner = ?",
+                        (*unique_ev_ids, claim_owner),
+                    )
+                else:
+                    self.conn.execute(
+                        f"UPDATE drift_events SET status = 'resolved', claim_owner = NULL, claimed_at = NULL WHERE id IN ({placeholders})",
+                        (*unique_ev_ids,),
+                    )
+                # Also resolve older unfixed drift markers superseded by this heal (never newer events!)
+                self.conn.execute(
+                    "UPDATE drift_events SET status = 'resolved', claim_owner = NULL, claimed_at = NULL WHERE skill_name = ? AND status = 'pending' AND healed_wake_code IS NULL AND id < ?",
+                    (skill.name, max_eid),
+                )
+            self._bump_mutation_seq_unlocked()
+            return True, "promoted"
+
+        return self._run_write_tx(_op)
+
+    def upsert_compiled_skill(
+        self,
+        skill: SkillRecord,
+        expected_version: Optional[int] = None,
+    ) -> Tuple[bool, str]:
+        """
+        Atomically persist a newly compiled or updated active skill:
+          - Refuses to resurrect a skill that was concurrently quarantined or pruned.
+          - Optional `expected_version` CAS prevents overwriting concurrent upgrades.
+          - Refuses to activate a composite if any declared dependency is not active.
+          - Preserves live concurrent telemetry if updating an existing active skill.
+        """
+        validate_skill_name(skill.name)
+        skill.sha256 = hashlib.sha256(skill.source_code.encode("utf-8")).hexdigest()[:16]
+
+        def _op() -> Tuple[bool, str]:
+            live = self.conn.execute(
+                "SELECT * FROM skills WHERE name = ?",
+                (skill.name,),
+            ).fetchone()
+            if live is not None:
+                if live["status"] == "quarantined":
+                    return False, "skill_quarantined_concurrently"
+                if live["status"] == "pruned":
+                    return False, "skill_pruned_concurrently"
+                if expected_version is not None and int(live["version"]) != int(expected_version):
+                    return False, f"version_conflict:{live['version']}!={expected_version}"
+            for dep_name in skill.dependencies or []:
+                drow = self.conn.execute(
+                    "SELECT status FROM skills WHERE name = ?",
+                    (dep_name,),
+                ).fetchone()
+                if drow is None or drow["status"] != "active":
+                    return False, f"dependency_not_active:{dep_name}"
+
+            uses_val = skill.uses
+            wins_val = skill.wins
+            fail_val = skill.failures
+            tok_val = int(skill.tokens_saved)
+            ms_val = float(skill.ms_saved)
+            lwt_val = int(skill.last_win_tokens)
+            lwm_val = float(skill.last_win_ms)
+            if live is not None:
+                uses_val = max(int(live["uses"]), uses_val)
+                wins_val = max(int(live["wins"]), wins_val)
+                fail_val = max(int(live["failures"]), fail_val)
+                tok_val = max(int(live["tokens_saved"]), tok_val)
+                ms_val = max(float(live["ms_saved"]), ms_val)
+                lwt_val = int(live["last_win_tokens"])
+                lwm_val = float(live["last_win_ms"])
+
+            self.conn.execute(
+                """
+                INSERT INTO skills (
+                    name, version, sha256, signature, docstring, source_code,
+                    input_schema_keys, evidence, output_contract, status,
+                    uses, wins, failures, tokens_saved, ms_saved,
+                    created_day, last_used_day, is_repo, last_win_tokens, last_win_ms,
+                    depth, dependencies, composite_steps
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(name) DO UPDATE SET
+                    version=excluded.version,
+                    sha256=excluded.sha256,
+                    signature=excluded.signature,
+                    docstring=excluded.docstring,
+                    source_code=excluded.source_code,
+                    input_schema_keys=excluded.input_schema_keys,
+                    evidence=excluded.evidence,
+                    output_contract=excluded.output_contract,
+                    status=excluded.status,
+                    uses=excluded.uses,
+                    wins=excluded.wins,
+                    failures=excluded.failures,
+                    tokens_saved=excluded.tokens_saved,
+                    ms_saved=excluded.ms_saved,
+                    last_used_day=MAX(skills.last_used_day, excluded.last_used_day),
+                    is_repo=excluded.is_repo,
+                    last_win_tokens=excluded.last_win_tokens,
+                    last_win_ms=excluded.last_win_ms,
+                    depth=excluded.depth,
+                    dependencies=excluded.dependencies,
+                    composite_steps=excluded.composite_steps
+                """,
+                (
+                    skill.name,
+                    skill.version,
+                    skill.sha256,
+                    skill.signature,
+                    skill.docstring,
+                    skill.source_code,
+                    json.dumps(skill.input_schema_keys),
+                    json.dumps([e.to_dict() for e in skill.evidence]),
+                    json.dumps(skill.output_contract or []),
+                    skill.status,
+                    uses_val,
+                    wins_val,
+                    fail_val,
+                    tok_val,
+                    ms_val,
+                    skill.created_day,
+                    skill.last_used_day,
+                    1 if skill.is_repo else 0,
+                    lwt_val,
+                    lwm_val,
+                    max(1, int(skill.depth)),
+                    json.dumps(list(skill.dependencies or [])),
+                    json.dumps(list(skill.composite_steps or [])),
+                ),
+            )
+            self._bump_mutation_seq_unlocked()
+            return True, "admitted"
+
+        return self._run_write_tx(_op)
 
     @staticmethod
     def _row_to_skill(row: sqlite3.Row) -> SkillRecord:
@@ -459,12 +1086,13 @@ class SkillStore:
         )
 
     def get(self, name: str) -> Optional[SkillRecord]:
-        with self._lock:
+        def _op():
             row = self.conn.execute("SELECT * FROM skills WHERE name = ?", (name,)).fetchone()
             return self._row_to_skill(row) if row else None
+        return self._run_read(_op)
 
     def list_skills(self, status: Optional[str] = "active") -> List[SkillRecord]:
-        with self._lock:
+        def _op():
             if status is None:
                 rows = self.conn.execute("SELECT * FROM skills ORDER BY name").fetchall()
             else:
@@ -472,11 +1100,22 @@ class SkillStore:
                     "SELECT * FROM skills WHERE status = ? ORDER BY name", (status,)
                 ).fetchall()
             return [self._row_to_skill(r) for r in rows]
+        return self._run_read(_op)
+
+    def run_in_write_tx(self, fn: Callable[[], Any], max_wait_s: float = 15.0) -> Any:
+        """Execute `fn` inside a single atomic BEGIN IMMEDIATE transaction."""
+        return self._run_write_tx(fn, max_wait_s=max_wait_s)
 
     def set_status(self, name: str, status: str):
-        with self._lock:
+        def _op():
+            cur = self.conn.execute(
+                "SELECT status FROM skills WHERE name = ?", (name,)
+            ).fetchone()
+            if cur is None or cur["status"] == status:
+                return
             self.conn.execute("UPDATE skills SET status = ? WHERE name = ?", (status, name))
-            self.conn.commit()
+            self._bump_mutation_seq_unlocked()
+        self._run_write_tx(_op)
 
     def record_outcome(
         self,
@@ -486,7 +1125,7 @@ class SkillStore:
         tokens_saved: int = 0,
         ms_saved: float = 0.0,
     ):
-        with self._lock:
+        def _op():
             lwt = int(tokens_saved) if won else 0
             lwm = float(ms_saved) if won else 0.0
             self.conn.execute(
@@ -504,43 +1143,69 @@ class SkillStore:
                 """,
                 (1 if won else 0, 0 if won else 1, tokens_saved, ms_saved, day, lwt, lwm, name),
             )
-            self.conn.commit()
+        self._run_write_tx(_op)
 
     def revert_last_win_to_failure(self, name: str, day: int) -> bool:
-        with self._lock:
-            if not self.conn.in_transaction:
-                self.conn.execute("BEGIN IMMEDIATE")
-            try:
-                row = self.conn.execute(
-                    "SELECT wins, last_win_tokens, last_win_ms FROM skills WHERE name = ?",
-                    (name,),
-                ).fetchone()
-                if row is None or int(row["wins"]) <= 0 or (
-                    int(row["last_win_tokens"]) <= 0 and float(row["last_win_ms"]) <= 0.0
-                ):
-                    self.conn.commit()
-                    return False
-                lwt = int(row["last_win_tokens"])
-                lwm = float(row["last_win_ms"])
-                self.conn.execute(
-                    """
-                    UPDATE skills
-                    SET wins = MAX(0, wins - 1),
-                        failures = failures + 1,
-                        tokens_saved = MAX(0, tokens_saved - ?),
-                        ms_saved = MAX(0.0, ms_saved - ?),
-                        last_win_tokens = 0,
-                        last_win_ms = 0.0,
-                        last_used_day = MAX(last_used_day, ?)
-                    WHERE name = ?
-                    """,
-                    (lwt, lwm, day, name),
-                )
-                self.conn.commit()
-                return True
-            except Exception:
-                self.conn.rollback()
-                raise
+        def _op():
+            row = self.conn.execute(
+                "SELECT wins, last_win_tokens, last_win_ms FROM skills WHERE name = ?",
+                (name,),
+            ).fetchone()
+            if row is None or int(row["wins"]) <= 0 or (
+                int(row["last_win_tokens"]) <= 0 and float(row["last_win_ms"]) <= 0.0
+            ):
+                return False
+            lwt = int(row["last_win_tokens"])
+            lwm = float(row["last_win_ms"])
+            self.conn.execute(
+                """
+                UPDATE skills
+                SET wins = MAX(0, wins - 1),
+                    failures = failures + 1,
+                    tokens_saved = MAX(0, tokens_saved - ?),
+                    ms_saved = MAX(0.0, ms_saved - ?),
+                    last_win_tokens = 0,
+                    last_win_ms = 0.0,
+                    last_used_day = MAX(last_used_day, ?)
+                WHERE name = ?
+                """,
+                (lwt, lwm, day, name),
+            )
+            return True
+        return bool(self._run_write_tx(_op))
+
+    def _list_dependents_unlocked(
+        self,
+        skill_name: str,
+        status: Optional[str] = "active",
+        recursive: bool = True,
+    ) -> List[SkillRecord]:
+        if status is None:
+            rows = self.conn.execute("SELECT * FROM skills ORDER BY name").fetchall()
+        else:
+            rows = self.conn.execute(
+                "SELECT * FROM skills WHERE status = ? ORDER BY name", (status,)
+            ).fetchall()
+        candidates = [self._row_to_skill(r) for r in rows]
+        if not recursive:
+            deps = [sk for sk in candidates if skill_name in (sk.dependencies or [])]
+            deps.sort(key=lambda s: (s.depth, s.name))
+            return deps
+        target_set = {skill_name}
+        found: Dict[str, SkillRecord] = {}
+        changed = True
+        while changed:
+            changed = False
+            for sk in candidates:
+                if sk.name in found:
+                    continue
+                if any(dep in target_set for dep in (sk.dependencies or [])):
+                    found[sk.name] = sk
+                    target_set.add(sk.name)
+                    changed = True
+        out = list(found.values())
+        out.sort(key=lambda s: (s.depth, s.name))
+        return out
 
     def list_dependents(
         self,
@@ -549,33 +1214,136 @@ class SkillStore:
         recursive: bool = True,
     ) -> List[SkillRecord]:
         """Return composite skills that directly or transitively depend on `skill_name`."""
-        with self._lock:
-            candidates = self.list_skills(status=status)
-            if not recursive:
-                deps = [sk for sk in candidates if skill_name in (sk.dependencies or [])]
-                deps.sort(key=lambda s: (s.depth, s.name))
-                return deps
-            target_set = {skill_name}
-            found: Dict[str, SkillRecord] = {}
-            changed = True
-            while changed:
-                changed = False
-                for sk in candidates:
-                    if sk.name in found:
-                        continue
-                    if any(dep in target_set for dep in (sk.dependencies or [])):
-                        found[sk.name] = sk
-                        target_set.add(sk.name)
-                        changed = True
-            out = list(found.values())
-            out.sort(key=lambda s: (s.depth, s.name))
-            return out
+        return self._run_read(lambda: self._list_dependents_unlocked(skill_name, status=status, recursive=recursive))
+
+    def quarantine_skill_atomic(
+        self,
+        skill_name: str,
+        day: int,
+        reason: str,
+        input_args: List[Any],
+        input_kwargs: Dict[str, Any],
+        healed_wake_code: Optional[str] = None,
+        expected_output: Any = None,
+        has_expected_output: bool = False,
+        record_failure_outcome: bool = True,
+        revert_recent_win: bool = False,
+        update_latest_unfixed: bool = False,
+    ) -> Tuple[int, List[str], bool]:
+        """
+        Atomically quarantine `skill_name`, update failure/reverted-win telemetry,
+        record (or update pending unfixed) `DriftEvent`, and cascade quarantine
+        to active dependents.
+        Returns `(event_id, cascaded_dependent_names, did_revert)`.
+        """
+        def _op() -> Tuple[int, List[str], bool]:
+            reverted = False
+            self.conn.execute(
+                "UPDATE skills SET status = 'quarantined' WHERE name = ?",
+                (skill_name,),
+            )
+            if revert_recent_win:
+                row = self.conn.execute(
+                    "SELECT wins, last_win_tokens, last_win_ms FROM skills WHERE name = ?",
+                    (skill_name,),
+                ).fetchone()
+                if row is not None and int(row["wins"]) > 0 and (
+                    int(row["last_win_tokens"]) > 0 or float(row["last_win_ms"]) > 0.0
+                ):
+                    lwt = int(row["last_win_tokens"])
+                    lwm = float(row["last_win_ms"])
+                    self.conn.execute(
+                        """
+                        UPDATE skills
+                        SET wins = MAX(0, wins - 1),
+                            failures = failures + 1,
+                            tokens_saved = MAX(0, tokens_saved - ?),
+                            ms_saved = MAX(0.0, ms_saved - ?),
+                            last_win_tokens = 0,
+                            last_win_ms = 0.0,
+                            last_used_day = MAX(last_used_day, ?)
+                        WHERE name = ?
+                        """,
+                        (lwt, lwm, day, skill_name),
+                    )
+                    reverted = True
+            if record_failure_outcome and not reverted:
+                self.conn.execute(
+                    """
+                    UPDATE skills
+                    SET uses = uses + 1,
+                        failures = failures + 1,
+                        last_used_day = MAX(last_used_day, ?),
+                        last_win_tokens = 0,
+                        last_win_ms = 0.0
+                    WHERE name = ?
+                    """,
+                    (day, skill_name),
+                )
+
+            ev_id: Optional[int] = None
+            if update_latest_unfixed and healed_wake_code is not None and has_expected_output:
+                unfixed = self.conn.execute(
+                    """
+                    SELECT id FROM drift_events
+                    WHERE skill_name = ? AND status = 'pending' AND healed_wake_code IS NULL
+                    ORDER BY id DESC LIMIT 1
+                    """,
+                    (skill_name,),
+                ).fetchone()
+                if unfixed is not None:
+                    self.conn.execute(
+                        """
+                        UPDATE drift_events
+                        SET healed_wake_code = ?, expected_output = ?, has_expected_output = 1,
+                            status = 'pending', claim_owner = NULL, claimed_at = NULL
+                        WHERE id = ?
+                        """,
+                        (healed_wake_code, json.dumps(expected_output), unfixed["id"]),
+                    )
+                    ev_id = int(unfixed["id"])
+
+            if ev_id is None:
+                cur = self.conn.execute(
+                    """
+                    INSERT INTO drift_events (
+                        skill_name, day, reason, input_args, input_kwargs,
+                        healed_wake_code, expected_output, has_expected_output,
+                        status, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
+                    """,
+                    (
+                        skill_name,
+                        day,
+                        reason,
+                        json.dumps(input_args),
+                        json.dumps(input_kwargs or {}),
+                        healed_wake_code,
+                        json.dumps(expected_output) if has_expected_output else None,
+                        1 if has_expected_output else 0,
+                        _utc_now_iso(),
+                    ),
+                )
+                ev_id = int(cur.lastrowid)
+
+            cascaded: List[str] = []
+            for dep in self._list_dependents_unlocked(skill_name, status="active", recursive=True):
+                self.conn.execute(
+                    "UPDATE skills SET status = 'quarantined' WHERE name = ?",
+                    (dep.name,),
+                )
+                cascaded.append(dep.name)
+            self._bump_mutation_seq_unlocked()
+            return ev_id, cascaded, reverted
+
+        return self._run_write_tx(_op)
 
     def prune_stale(self, current_day: int, expiry_days: int = 3, min_uses: int = 2) -> List[str]:
-        with self._lock:
+        def _op() -> List[str]:
             pruned: List[str] = []
-            # Prune highest-depth composites first so active/surviving composites protect transitive dependencies
-            all_skills = self.list_skills(status=None)
+            # Prune highest-depth composites first inside BEGIN IMMEDIATE so concurrent Wake wins cannot be clobbered
+            rows = self.conn.execute("SELECT * FROM skills ORDER BY name").fetchall()
+            all_skills = [self._row_to_skill(r) for r in rows]
             by_name = {s.name: s for s in all_skills}
             active_sorted = sorted(
                 [s for s in all_skills if s.status == "active"],
@@ -588,8 +1356,9 @@ class SkillStore:
                     roots.append(sk)
                     protected_deps.add(sk.name)
 
+            cutoff_day = int(current_day) - int(expiry_days)
             for sk in active_sorted:
-                is_stale = (current_day - sk.last_used_day) >= expiry_days and sk.uses < min_uses
+                is_stale = sk.last_used_day <= cutoff_day and sk.uses < min_uses
                 if not is_stale:
                     roots.append(sk)
                     protected_deps.add(sk.name)
@@ -605,13 +1374,19 @@ class SkillStore:
                             queue.append(dep_sk)
 
             for sk in active_sorted:
-                is_stale = (current_day - sk.last_used_day) >= expiry_days and sk.uses < min_uses
+                is_stale = sk.last_used_day <= cutoff_day and sk.uses < min_uses
                 if is_stale and sk.name not in protected_deps:
-                    self.conn.execute("UPDATE skills SET status = 'pruned' WHERE name = ?", (sk.name,))
-                    pruned.append(sk.name)
+                    cur = self.conn.execute(
+                        "UPDATE skills SET status = 'pruned' WHERE name = ? AND status = 'active' AND last_used_day <= ? AND uses < ?",
+                        (sk.name, cutoff_day, int(min_uses)),
+                    )
+                    if cur.rowcount > 0:
+                        pruned.append(sk.name)
             if pruned:
-                self.conn.commit()
+                self._bump_mutation_seq_unlocked()
             return pruned
+
+        return list(self._run_write_tx(_op))
 
     # ------------------------------------------------------------------
     # Persistent Pending Trace Queue (survives CLI / MCP restarts)
@@ -627,7 +1402,7 @@ class SkillStore:
     ) -> int:
         if skill_name is not None:
             validate_skill_name(skill_name)
-        with self._lock:
+        def _op() -> int:
             cur = self.conn.execute(
                 """
                 INSERT INTO pending_traces (
@@ -645,11 +1420,12 @@ class SkillStore:
                     _utc_now_iso(),
                 ),
             )
-            self.conn.commit()
+            self._bump_mutation_seq_unlocked()
             return int(cur.lastrowid)
+        return int(self._run_write_tx(_op))
 
     def list_pending_traces(self, status: str = "pending") -> List[PendingTraceRecord]:
-        with self._lock:
+        def _op() -> List[PendingTraceRecord]:
             rows = self.conn.execute(
                 "SELECT * FROM pending_traces WHERE status = ? ORDER BY id ASC",
                 (status,),
@@ -667,19 +1443,78 @@ class SkillStore:
                 )
                 for r in rows
             ]
+        return list(self._run_read(_op))
+
+    def claim_pending_traces(self, owner_id: str, stale_after_s: float = 300.0) -> List[PendingTraceRecord]:
+        cutoff = time.time() - max(1.0, float(stale_after_s))
+        def _op() -> List[PendingTraceRecord]:
+            now = time.time()
+            self.conn.execute(
+                """
+                UPDATE pending_traces
+                SET status = 'pending', claim_owner = NULL, claimed_at = NULL
+                WHERE status = 'processing' AND claimed_at IS NOT NULL AND claimed_at < ?
+                """,
+                (cutoff,),
+            )
+            self.conn.execute(
+                """
+                UPDATE pending_traces
+                SET status = 'processing', claim_owner = ?, claimed_at = ?
+                WHERE status = 'pending'
+                """,
+                (owner_id, now),
+            )
+            rows = self.conn.execute(
+                "SELECT * FROM pending_traces WHERE status = 'processing' AND claim_owner = ? ORDER BY id ASC",
+                (owner_id,),
+            ).fetchall()
+            return [
+                PendingTraceRecord(
+                    trace_id=r["id"],
+                    task_description=r["task_description"],
+                    wake_code=r["wake_code"],
+                    sample_input=json.loads(r["sample_input"]),
+                    golden_output=json.loads(r["golden_output"]),
+                    skill_name=r["skill_name"],
+                    output_contract=json.loads(r["output_contract"] or "[]"),
+                    status=r["status"],
+                )
+                for r in rows
+            ]
+        return list(self._run_write_tx(_op))
+
+    def release_claimed_traces(self, owner_id: str) -> int:
+        def _op() -> int:
+            cur = self.conn.execute(
+                """
+                UPDATE pending_traces
+                SET status = 'pending', claim_owner = NULL, claimed_at = NULL
+                WHERE status = 'processing' AND claim_owner = ?
+                """,
+                (owner_id,),
+            )
+            if cur.rowcount > 0:
+                self._bump_mutation_seq_unlocked()
+            return int(cur.rowcount)
+        return int(self._run_write_tx(_op))
 
     def mark_trace_status(self, trace_id: int, status: str):
-        with self._lock:
+        def _op():
             self.conn.execute(
-                "UPDATE pending_traces SET status = ? WHERE id = ?",
+                "UPDATE pending_traces SET status = ?, claim_owner = NULL, claimed_at = NULL WHERE id = ?",
                 (status, trace_id),
             )
-            self.conn.commit()
+            self._bump_mutation_seq_unlocked()
+        self._run_write_tx(_op)
 
     def clear_pending_traces(self):
-        with self._lock:
-            self.conn.execute("UPDATE pending_traces SET status = 'consumed' WHERE status = 'pending'")
-            self.conn.commit()
+        def _op():
+            self.conn.execute(
+                "UPDATE pending_traces SET status = 'consumed', claim_owner = NULL, claimed_at = NULL WHERE status = 'pending'"
+            )
+            self._bump_mutation_seq_unlocked()
+        self._run_write_tx(_op)
 
     # ------------------------------------------------------------------
     # Persistent Drift Event Queue (survives CLI / MCP restarts)
@@ -695,7 +1530,7 @@ class SkillStore:
         expected_output: Any = None,
         has_expected_output: bool = False,
     ) -> int:
-        with self._lock:
+        def _op() -> int:
             cur = self.conn.execute(
                 """
                 INSERT INTO drift_events (
@@ -716,8 +1551,9 @@ class SkillStore:
                     _utc_now_iso(),
                 ),
             )
-            self.conn.commit()
+            self._bump_mutation_seq_unlocked()
             return int(cur.lastrowid)
+        return int(self._run_write_tx(_op))
 
     def attach_drift_fix(
         self,
@@ -725,54 +1561,100 @@ class SkillStore:
         fixed_code: str,
         expected_output: Any,
     ) -> bool:
-        with self._lock:
-            if not self.conn.in_transaction:
-                self.conn.execute("BEGIN IMMEDIATE")
-            try:
+        def _op() -> bool:
+            # First prefer updating a truly unclaimed unfixed pending row
+            row = self.conn.execute(
+                """
+                SELECT * FROM drift_events
+                WHERE skill_name = ? AND status = 'pending' AND healed_wake_code IS NULL
+                ORDER BY id DESC LIMIT 1
+                """,
+                (skill_name,),
+            ).fetchone()
+            if row is None:
                 row = self.conn.execute(
                     """
-                    SELECT id FROM drift_events
-                    WHERE skill_name = ? AND status = 'pending' AND healed_wake_code IS NULL
+                    SELECT * FROM drift_events
+                    WHERE skill_name = ? AND status IN ('pending', 'failed')
                     ORDER BY id DESC LIMIT 1
                     """,
                     (skill_name,),
                 ).fetchone()
-                if row is None:
-                    row = self.conn.execute(
-                        """
-                        SELECT id FROM drift_events
-                        WHERE skill_name = ? AND status = 'pending'
-                        ORDER BY id DESC LIMIT 1
-                        """,
-                        (skill_name,),
-                    ).fetchone()
-                if row is None:
-                    self.conn.commit()
-                    return False
+            if row is not None:
                 self.conn.execute(
                     """
                     UPDATE drift_events
-                    SET healed_wake_code = ?, expected_output = ?, has_expected_output = 1
+                    SET healed_wake_code = ?, expected_output = ?, has_expected_output = 1,
+                        status = 'pending', claim_owner = NULL, claimed_at = NULL
                     WHERE id = ?
                     """,
                     (fixed_code, json.dumps(expected_output), row["id"]),
                 )
-                self.conn.commit()
+                self._bump_mutation_seq_unlocked()
                 return True
-            except Exception:
-                self.conn.rollback()
-                raise
+
+            # If a worker currently holds status='processing', insert a new pending row (id > processing.id)
+            proc = self.conn.execute(
+                """
+                SELECT * FROM drift_events
+                WHERE skill_name = ? AND status = 'processing'
+                ORDER BY id DESC LIMIT 1
+                """,
+                (skill_name,),
+            ).fetchone()
+            if proc is None:
+                return False
+            self.conn.execute(
+                """
+                INSERT INTO drift_events (
+                    skill_name, day, reason, input_args, input_kwargs,
+                    healed_wake_code, expected_output, has_expected_output,
+                    status, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'pending', ?)
+                """,
+                (
+                    skill_name,
+                    int(proc["day"]),
+                    str(proc["reason"]),
+                    proc["input_args"],
+                    proc["input_kwargs"] or "{}",
+                    fixed_code,
+                    json.dumps(expected_output),
+                    _utc_now_iso(),
+                ),
+            )
+            self._bump_mutation_seq_unlocked()
+            return True
+        return bool(self._run_write_tx(_op))
 
     def resolve_skill_pending_drift_events(self, skill_name: str, status: str = "resolved"):
-        with self._lock:
+        def _op():
             self.conn.execute(
-                "UPDATE drift_events SET status = ? WHERE skill_name = ? AND status = 'pending'",
+                "UPDATE drift_events SET status = ?, claim_owner = NULL, claimed_at = NULL WHERE skill_name = ? AND status = 'pending'",
                 (status, skill_name),
             )
-            self.conn.commit()
+            self._bump_mutation_seq_unlocked()
+        self._run_write_tx(_op)
+
+    @staticmethod
+    def _row_to_drift(r: sqlite3.Row) -> DriftEventRecord:
+        has_exp = bool(r["has_expected_output"])
+        exp_val = json.loads(r["expected_output"]) if (has_exp and r["expected_output"] is not None) else None
+        return DriftEventRecord(
+            event_id=r["id"],
+            skill_name=r["skill_name"],
+            day=r["day"],
+            reason=r["reason"],
+            input_args=json.loads(r["input_args"]),
+            input_kwargs=json.loads(r["input_kwargs"] or "{}"),
+            healed_wake_code=r["healed_wake_code"],
+            expected_output=exp_val,
+            has_expected_output=has_exp,
+            status=r["status"],
+        )
 
     def list_drift_events(self, status: Optional[str] = "pending") -> List[DriftEventRecord]:
-        with self._lock:
+        def _op() -> List[DriftEventRecord]:
             if status is None:
                 rows = self.conn.execute("SELECT * FROM drift_events ORDER BY id ASC").fetchall()
             else:
@@ -780,33 +1662,89 @@ class SkillStore:
                     "SELECT * FROM drift_events WHERE status = ? ORDER BY id ASC",
                     (status,),
                 ).fetchall()
-            out: List[DriftEventRecord] = []
-            for r in rows:
-                has_exp = bool(r["has_expected_output"])
-                exp_val = json.loads(r["expected_output"]) if (has_exp and r["expected_output"] is not None) else None
-                out.append(
-                    DriftEventRecord(
-                        event_id=r["id"],
-                        skill_name=r["skill_name"],
-                        day=r["day"],
-                        reason=r["reason"],
-                        input_args=json.loads(r["input_args"]),
-                        input_kwargs=json.loads(r["input_kwargs"] or "{}"),
-                        healed_wake_code=r["healed_wake_code"],
-                        expected_output=exp_val,
-                        has_expected_output=has_exp,
-                        status=r["status"],
-                    )
+            return [self._row_to_drift(r) for r in rows]
+        return list(self._run_read(_op))
+
+    def claim_drift_events(self, owner_id: str, stale_after_s: float = 300.0) -> List[DriftEventRecord]:
+        """Claim healable drift events and composite probe events atomically for `owner_id`."""
+        cutoff = time.time() - max(1.0, float(stale_after_s))
+        def _op() -> List[DriftEventRecord]:
+            now = time.time()
+            self.conn.execute(
+                """
+                UPDATE drift_events
+                SET status = 'pending', claim_owner = NULL, claimed_at = NULL
+                WHERE status = 'processing' AND claimed_at IS NOT NULL AND claimed_at < ?
+                """,
+                (cutoff,),
+            )
+            self.conn.execute(
+                """
+                UPDATE drift_events
+                SET status = 'processing', claim_owner = ?, claimed_at = ?
+                WHERE status = 'pending'
+                  AND (
+                    (healed_wake_code IS NOT NULL AND has_expected_output = 1)
+                    OR skill_name IN (SELECT name FROM skills WHERE depth >= 2)
+                  )
+                """,
+                (owner_id, now),
+            )
+            rows = self.conn.execute(
+                "SELECT * FROM drift_events WHERE status = 'processing' AND claim_owner = ? ORDER BY id ASC",
+                (owner_id,),
+            ).fetchall()
+            return [self._row_to_drift(r) for r in rows]
+        return list(self._run_write_tx(_op))
+
+    def release_drift_event_claim(self, event_id: int, owner_id: Optional[str] = None):
+        def _op():
+            if owner_id is not None:
+                self.conn.execute(
+                    "UPDATE drift_events SET status = 'pending', claim_owner = NULL, claimed_at = NULL WHERE id = ? AND status = 'processing' AND claim_owner = ?",
+                    (event_id, owner_id),
                 )
-            return out
+            else:
+                self.conn.execute(
+                    "UPDATE drift_events SET status = 'pending', claim_owner = NULL, claimed_at = NULL WHERE id = ? AND status = 'processing'",
+                    (event_id,),
+                )
+        self._run_write_tx(_op)
+
+    def release_claimed_drift_events(self, owner_id: str) -> int:
+        def _op() -> int:
+            cur = self.conn.execute(
+                """
+                UPDATE drift_events
+                SET status = 'pending', claim_owner = NULL, claimed_at = NULL
+                WHERE status = 'processing' AND claim_owner = ?
+                """,
+                (owner_id,),
+            )
+            return int(cur.rowcount)
+        return int(self._run_write_tx(_op))
 
     def resolve_drift_event(self, event_id: int, status: str = "resolved"):
-        with self._lock:
+        def _op():
             self.conn.execute(
-                "UPDATE drift_events SET status = ? WHERE id = ?",
+                "UPDATE drift_events SET status = ?, claim_owner = NULL, claimed_at = NULL WHERE id = ?",
                 (status, event_id),
             )
-            self.conn.commit()
+            self._bump_mutation_seq_unlocked()
+        self._run_write_tx(_op)
+
+    def resolve_drift_events(self, event_ids: List[int], status: str = "resolved"):
+        clean_ids = [int(eid) for eid in event_ids if eid is not None]
+        if not clean_ids:
+            return
+        def _op():
+            placeholders = ",".join("?" for _ in clean_ids)
+            self.conn.execute(
+                f"UPDATE drift_events SET status = ?, claim_owner = NULL, claimed_at = NULL WHERE id IN ({placeholders})",
+                (status, *clean_ids),
+            )
+            self._bump_mutation_seq_unlocked()
+        self._run_write_tx(_op)
 
     # ------------------------------------------------------------------
     # Persistent Multi-Step Execution Chain Queue (v1.3 Composite Fusion)
@@ -835,7 +1773,7 @@ class SkillStore:
             norm_steps.append({"skill_name": st["skill_name"], "kwargs": kw})
         if composite_name is not None:
             validate_skill_name(composite_name)
-        with self._lock:
+        def _op() -> int:
             cur = self.conn.execute(
                 """
                 INSERT INTO execution_chains (
@@ -854,11 +1792,26 @@ class SkillStore:
                     _utc_now_iso(),
                 ),
             )
-            self.conn.commit()
+            self._bump_mutation_seq_unlocked()
             return int(cur.lastrowid)
+        return int(self._run_write_tx(_op))
+
+    @staticmethod
+    def _row_to_chain(r: sqlite3.Row) -> ChainTraceRecord:
+        return ChainTraceRecord(
+            chain_id=r["id"],
+            task_description=r["task_description"],
+            steps=json.loads(r["steps_json"]),
+            sample_input=json.loads(r["sample_input"]),
+            golden_output=json.loads(r["golden_output"]),
+            composite_name=r["composite_name"],
+            output_contract=json.loads(r["output_contract"] or "[]"),
+            day=r["day"],
+            status=r["status"],
+        )
 
     def list_chain_traces(self, status: Optional[str] = "pending") -> List[ChainTraceRecord]:
-        with self._lock:
+        def _op() -> List[ChainTraceRecord]:
             if status is None:
                 rows = self.conn.execute("SELECT * FROM execution_chains ORDER BY id ASC").fetchall()
             else:
@@ -866,93 +1819,198 @@ class SkillStore:
                     "SELECT * FROM execution_chains WHERE status = ? ORDER BY id ASC",
                     (status,),
                 ).fetchall()
-            return [
-                ChainTraceRecord(
-                    chain_id=r["id"],
-                    task_description=r["task_description"],
-                    steps=json.loads(r["steps_json"]),
-                    sample_input=json.loads(r["sample_input"]),
-                    golden_output=json.loads(r["golden_output"]),
-                    composite_name=r["composite_name"],
-                    output_contract=json.loads(r["output_contract"] or "[]"),
-                    day=r["day"],
-                    status=r["status"],
+            return [self._row_to_chain(r) for r in rows]
+        return list(self._run_read(_op))
+
+    def claim_chain_traces(self, owner_id: str, stale_after_s: float = 300.0) -> List[ChainTraceRecord]:
+        cutoff = time.time() - max(1.0, float(stale_after_s))
+        def _op() -> List[ChainTraceRecord]:
+            now = time.time()
+            self.conn.execute(
+                """
+                UPDATE execution_chains
+                SET status = 'pending', claim_owner = NULL, claimed_at = NULL
+                WHERE status = 'processing' AND claimed_at IS NOT NULL AND claimed_at < ?
+                """,
+                (cutoff,),
+            )
+            self.conn.execute(
+                """
+                UPDATE execution_chains
+                SET status = 'processing', claim_owner = ?, claimed_at = ?
+                WHERE status = 'pending'
+                """,
+                (owner_id, now),
+            )
+            rows = self.conn.execute(
+                "SELECT * FROM execution_chains WHERE status = 'processing' AND claim_owner = ? ORDER BY id ASC",
+                (owner_id,),
+            ).fetchall()
+            return [self._row_to_chain(r) for r in rows]
+        return list(self._run_write_tx(_op))
+
+    def release_chain_trace_claim(self, chain_id: int, owner_id: Optional[str] = None):
+        def _op():
+            if owner_id is not None:
+                self.conn.execute(
+                    "UPDATE execution_chains SET status = 'pending', claim_owner = NULL, claimed_at = NULL WHERE id = ? AND status = 'processing' AND claim_owner = ?",
+                    (chain_id, owner_id),
                 )
-                for r in rows
-            ]
+            else:
+                self.conn.execute(
+                    "UPDATE execution_chains SET status = 'pending', claim_owner = NULL, claimed_at = NULL WHERE id = ? AND status = 'processing'",
+                    (chain_id,),
+                )
+        self._run_write_tx(_op)
+
+    def release_claimed_chains(self, owner_id: str) -> int:
+        def _op() -> int:
+            cur = self.conn.execute(
+                """
+                UPDATE execution_chains
+                SET status = 'pending', claim_owner = NULL, claimed_at = NULL
+                WHERE status = 'processing' AND claim_owner = ?
+                """,
+                (owner_id,),
+            )
+            return int(cur.rowcount)
+        return int(self._run_write_tx(_op))
 
     def mark_chain_status(self, chain_id: int, status: str):
-        with self._lock:
+        def _op():
             self.conn.execute(
-                "UPDATE execution_chains SET status = ? WHERE id = ?",
+                "UPDATE execution_chains SET status = ?, claim_owner = NULL, claimed_at = NULL WHERE id = ?",
                 (status, chain_id),
             )
-            self.conn.commit()
+            self._bump_mutation_seq_unlocked()
+        self._run_write_tx(_op)
+
+    def reclaim_stale_claims(self, stale_after_s: float = 300.0) -> Dict[str, int]:
+        cutoff = time.time() - max(1.0, float(stale_after_s))
+        def _op() -> Dict[str, int]:
+            c_t = self.conn.execute(
+                "UPDATE pending_traces SET status = 'pending', claim_owner = NULL, claimed_at = NULL WHERE status = 'processing' AND claimed_at IS NOT NULL AND claimed_at < ?",
+                (cutoff,),
+            ).rowcount
+            c_d = self.conn.execute(
+                "UPDATE drift_events SET status = 'pending', claim_owner = NULL, claimed_at = NULL WHERE status = 'processing' AND claimed_at IS NOT NULL AND claimed_at < ?",
+                (cutoff,),
+            ).rowcount
+            c_c = self.conn.execute(
+                "UPDATE execution_chains SET status = 'pending', claim_owner = NULL, claimed_at = NULL WHERE status = 'processing' AND claimed_at IS NOT NULL AND claimed_at < ?",
+                (cutoff,),
+            ).rowcount
+            total = int(c_t + c_d + c_c)
+            if total > 0:
+                self._bump_mutation_seq_unlocked()
+            return {"traces": int(c_t), "drifts": int(c_d), "chains": int(c_c)}
+        return dict(self._run_write_tx(_op))
 
     # ------------------------------------------------------------------
     # Persistent Morning Diffs
     # ------------------------------------------------------------------
     def save_morning_diff(self, day: int, diff_dict: Dict[str, Any]):
-        with self._lock:
+        def _op():
             self.conn.execute(
                 "INSERT INTO morning_diffs (day, diff_json, created_at) VALUES (?, ?, ?)",
                 (day, json.dumps(diff_dict), _utc_now_iso()),
             )
-            self.conn.commit()
+            self._bump_mutation_seq_unlocked()
+        self._run_write_tx(_op)
 
     def get_latest_morning_diff(self) -> Optional[Dict[str, Any]]:
-        with self._lock:
+        def _op() -> Optional[Dict[str, Any]]:
             row = self.conn.execute(
                 "SELECT diff_json FROM morning_diffs ORDER BY id DESC LIMIT 1"
             ).fetchone()
             return json.loads(row["diff_json"]) if row else None
+        return self._run_read(_op)
 
     def combined_source(self, status: str = "active") -> str:
         parts = [sk.source_code.rstrip() for sk in self.list_skills(status=status)]
         return "\n\n".join(parts)
 
     def export_python_module(self, path: str, status: str = "active"):
-        skills = sorted(
-            self.list_skills(status=status),
-            key=lambda s: (s.depth, s.name),
-        )
-        lines = [
-            '"""Auto-compiled & verified Python skills exported by SleepBrain v1.3 SkillStore."""',
-            "",
-            "import ast",
-            "import collections",
-            "import copy",
-            "import datetime",
-            "import itertools",
-            "import json",
-            "import math",
-            "import re",
-            "import statistics",
-            "import typing",
-            "",
-        ]
-        for sk in skills:
-            dep_tag = f", deps={sk.dependencies}" if sk.dependencies else ""
-            lines.append(
-                f"# Skill: {sk.name} v{sk.version} (depth={sk.depth}{dep_tag}, sha256={sk.sha256}, uses={sk.uses}, wins={sk.wins})"
-            )
-            lines.append(sk.source_code.rstrip())
-            lines.append("")
-
-        parent = os.path.dirname(os.path.abspath(path))
+        abs_path = os.path.abspath(path)
+        parent = os.path.dirname(abs_path)
         if parent:
             os.makedirs(parent, exist_ok=True)
-        fd, tmp_path = tempfile.mkstemp(prefix=".compiled_skills_", suffix=".py", dir=parent or ".")
+        lock_path = abs_path + ".lock"
+        lock_fp = None
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                f.write("\n".join(lines))
-            os.replace(tmp_path, path)
-        except Exception:
+            if fcntl is not None:
+                lock_fp = open(lock_path, "a+", encoding="utf-8")
+                fcntl.flock(lock_fp.fileno(), fcntl.LOCK_EX)
+
+            skills = sorted(
+                self.list_skills(status=status),
+                key=lambda s: (s.depth, s.name),
+            )
+            future_lines: List[str] = []
+            seen_futures: Set[str] = set()
+            skill_blocks: List[Tuple[SkillRecord, str]] = []
+            for sk in skills:
+                kept_lines: List[str] = []
+                for ln in sk.source_code.rstrip().splitlines():
+                    stripped = ln.strip()
+                    if stripped.startswith("from __future__ import "):
+                        if stripped not in seen_futures:
+                            seen_futures.add(stripped)
+                            future_lines.append(stripped)
+                    else:
+                        kept_lines.append(ln)
+                skill_blocks.append((sk, "\n".join(kept_lines).rstrip()))
+
+            lines = [
+                '"""Auto-compiled & verified Python skills exported by SleepBrain v1.5 SkillStore."""',
+                "",
+            ]
+            if future_lines:
+                lines.extend(future_lines)
+                lines.append("")
+            lines.extend(
+                [
+                    "import ast",
+                    "import collections",
+                    "import copy",
+                    "import datetime",
+                    "import itertools",
+                    "import json",
+                    "import math",
+                    "import re",
+                    "import statistics",
+                    "import typing",
+                    "",
+                ]
+            )
+            for sk, body_src in skill_blocks:
+                dep_tag = f", deps={sk.dependencies}" if sk.dependencies else ""
+                lines.append(
+                    f"# Skill: {sk.name} v{sk.version} (depth={sk.depth}{dep_tag}, sha256={sk.sha256}, uses={sk.uses}, wins={sk.wins})"
+                )
+                lines.append(body_src)
+                lines.append("")
+
+            fd, tmp_path = tempfile.mkstemp(prefix=".compiled_skills_", suffix=".py", dir=parent or ".")
             try:
-                os.unlink(tmp_path)
-            except OSError:
-                pass
-            raise
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    f.write("\n".join(lines))
+                    f.flush()
+                    os.fsync(f.fileno())
+                os.replace(tmp_path, abs_path)
+            except Exception:
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+                raise
+        finally:
+            if lock_fp is not None:
+                try:
+                    if fcntl is not None:
+                        fcntl.flock(lock_fp.fileno(), fcntl.LOCK_UN)
+                finally:
+                    lock_fp.close()
 
 
 def _tokenize(text: str) -> List[str]:

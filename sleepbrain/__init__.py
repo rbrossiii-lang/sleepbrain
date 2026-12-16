@@ -103,8 +103,27 @@ from sleepbrain.github_replay import (
 )
 from sleepbrain.telemetry import CallRecord, CompoundingMetrics, EpochSummary, TrackedLocalQwenAdapter
 from sleepbrain.demo import run_demo
+from sleepbrain.pack import (
+    PACK_FORMAT,
+    SkillPackError,
+    SkillPackManager,
+    compute_manifest_sha256,
+    compute_skill_content_sha256,
+)
+from sleepbrain.watch import (
+    DreamWatchDaemon,
+    WatchConfig,
+    WatchCycleResult,
+    read_watch_status,
+)
+from sleepbrain.frameworks import (
+    SUPPORTED_FRAMEWORKS,
+    dispatch_framework_tool_call,
+    dispatch_framework_tool_calls,
+    export_framework_schemas,
+)
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"
 
 __all__ = [
     "World",
@@ -207,5 +226,18 @@ __all__ = [
     "EpochSummary",
     "TrackedLocalQwenAdapter",
     "run_demo",
+    "PACK_FORMAT",
+    "SkillPackError",
+    "SkillPackManager",
+    "compute_manifest_sha256",
+    "compute_skill_content_sha256",
+    "DreamWatchDaemon",
+    "WatchConfig",
+    "WatchCycleResult",
+    "read_watch_status",
+    "SUPPORTED_FRAMEWORKS",
+    "dispatch_framework_tool_call",
+    "dispatch_framework_tool_calls",
+    "export_framework_schemas",
 ]
 

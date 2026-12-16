@@ -94,6 +94,9 @@ def validate_contract(specs: Any) -> Tuple[bool, str]:
         rtype = rule.get("type")
         if rtype not in ALLOWED_CONTRACT_TYPES:
             return False, f"Unsupported contract rule type at #{idx}: {rtype!r}"
+        if rtype in ("field_type", "regex", "forbid_regex", "number_range") and "field" in rule:
+            if not isinstance(rule["field"], str) or not rule["field"]:
+                return False, f"Contract rule #{idx} `field` must be a non-empty string"
         if rtype in ("regex", "forbid_regex"):
             pat = rule.get("pattern")
             if not isinstance(pat, str) or not pat or len(pat) > MAX_REGEX_LEN:
@@ -154,7 +157,7 @@ def validate_contract(specs: Any) -> Tuple[bool, str]:
                 return False, f"Contract rule #{idx} invalid expected type: {exp!r}"
         elif rtype == "has_keys":
             keys = rule.get("keys")
-            if not isinstance(keys, list) or not all(isinstance(k, str) and k for k in keys):
+            if not isinstance(keys, list) or not keys or not all(isinstance(k, str) and k for k in keys):
                 return False, f"Contract rule #{idx} `keys` must be a non-empty list of strings"
         elif rtype == "number_range":
             for bound_k in ("min", "max"):

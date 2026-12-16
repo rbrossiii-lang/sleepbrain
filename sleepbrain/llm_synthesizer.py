@@ -375,7 +375,10 @@ class LLMSkillSynthesizer:
         if persist and existing is not None and existing.status == "quarantined":
             return None, f"Skill `{fn_name}` is quarantined; attach drift fix via SelfHealingSleep"
 
-        extracted = ASTLiteralExtractor.extract(wake_code, sample_input)
+        try:
+            extracted = ASTLiteralExtractor.extract(wake_code, sample_input)
+        except SyntaxError as e:
+            return None, f"SyntaxError in wake_code: {e}"
         evidence = [
             EvidenceCase(
                 input_args=[copy.deepcopy(sample_input)],
@@ -550,7 +553,10 @@ class LLMSkillSynthesizer:
             composite_steps=list(existing.composite_steps) if existing else [],
         )
         if persist:
-            self.store.upsert(record)
+            exp_v = existing.version if existing is not None else None
+            ok_up, msg_up = self.store.upsert_compiled_skill(record, expected_version=exp_v)
+            if not ok_up:
+                return None, msg_up
         return record, "admitted"
 
     def detect_recurring_chains(self, min_occurrences: int = 2) -> Dict[Tuple[str, ...], Any]:

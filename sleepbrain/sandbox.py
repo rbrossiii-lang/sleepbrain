@@ -500,6 +500,7 @@ class SubprocessSandbox:
                 text=True,
                 timeout=timeout_s,
                 env={"LC_ALL": "C.UTF-8"},
+                start_new_session=True,
             )
         except subprocess.TimeoutExpired:
             return SandboxResult(

@@ -158,8 +158,23 @@ This file records dated 30-day projections so we can look back and verify whethe
 - [x] **Unified Proof Refresh (`tests/test_v14_red_team_gauntlet.py`, `benchmarks/build_v14_report.py`, `sleepbrain_v14_proof.html`, `sleepbrain_v10_proof.html`):** Built `benchmarks/build_v14_report.py` reading strictly from real measured `v10–v13` JSON artifacts + live Gauntlet run (`8/8` PASS in `2451.4ms`).
 - [x] **Full Suite Verification:** **`61/61` unit, sandbox, Red-Team Gauntlet, MCP, and pytest tests passing (`143.15s`)**, **`sleepbrain bench` passing 8/8 domains in `32.11s` (`Cascade->v2 ReFuse: True | Composite Route: 111.31ms`, `py_compile: True`)**, plus verified `sleepbrain demo` (`101.6–104.8ms`) and `sleepbrain demo --live` (`Qwen2.5-1.5B`, `106.7–113.1ms` hits).
 
-**Next Compounding Leap for Target Date: 2027-01-07 (25 Days Left):**
-1. **`v1.5.0` — Background Dream Watch Daemon & Concurrent Multi-Agent Skill Packs (`sleepbrain watch` / `sleepbrain pack`):** Zero-blocking background Sleep worker + portable signed/contract-verified Skill Packs stress-tested under concurrent multi-process WAL writers ahead of our **January 7, 2027** public reveal.
+**Checked Off (2026-12-16):**
+- [x] **`v1.5.0` — Background Dream Watch Daemon & Concurrent Multi-Agent Skill Packs (`sleepbrain watch` / `sleepbrain pack`):** Delivered `DreamWatchDaemon` (`sleepbrain watch`), concurrent multi-process SQLite WAL hardening (cross-process consolidation leases, atomic MVCC snapshots, `BEGIN IMMEDIATE` + jittered backoff, CAS `promote_healed_skill`), Zero-Trust `.sbpack.json` SkillPacks (`sleepbrain pack` / `import`), and multi-framework schema/dispatch (`openai`, `anthropic`, `langgraph`, `langchain`, `mcp`) with external catalog `notifications/tools/list_changed`.
+
+---
+
+### Milestone Snapshot 13 — 2026-12-16 (`v1.5.0`: Background Dream Watch, 4-Process WAL Concurrency, Zero-Trust SkillPacks & Multi-Framework Runtime)
+- **What Shipped:**
+  - `sleepbrain/watch.py` (`DreamWatchDaemon`, `WatchConfig`, `WatchCycleResult`, `read_watch_status`, `sleepbrain watch`), `sleepbrain/pack.py` (`SkillPackManager`, `.sbpack.json` v1 export/import with dependency closure, SHA-256 + optional HMAC-SHA256, full sandbox replay + counterfactual + composite step-equivalence checks, cross-store DAG cycle guards, and single-tx CAS import), `sleepbrain/frameworks.py` (pre-validated OpenAI/Anthropic/LangGraph/LangChain/MCP schema adapters & dispatch), 11-tool `sleepbrain mcp` v1.5.0 server, and SQLite WAL multi-process concurrency hardening in `skill_store.py`, `healer.py`, `sdk.py`, `composite.py`, `llm_synthesizer.py`, `contracts.py`, `sandbox.py`.
+- **Verified Local Results (`$0.00` Actual Spend):**
+  - **4-Process Shared WAL Benchmark (`benchmarks/run_v15_concurrent_watch_pack.py`):** `40/40` concurrent Wake hits across 4 OS processes (`0` SQLite busy/worker errors, `0` lost telemetry, `79.05ms` P50, `89.98ms` P95, `2.18s` wall; auto-compiled and auto-fused during Watch).
+  - **Zero-Trust Portable SkillPack Benchmark:** Byte-identical export (`13.65ms`) across dependency closure `["clean_dept", "parse_eur_price", "eur_and_dept"]` -> full sandbox + counterfactual import (`964.43ms`) -> verified replay (`81.79ms`) -> **`8/8` Red-Team pack attacks blocked**.
+  - **Multi-Framework Cross-Runtime Self-Healing:** OpenAI hit (`77.85ms`) -> Anthropic drift detection & quarantine -> OpenAI blocked by shared quarantine -> Watch heal & composite re-fuse (`612.14ms`) -> LangGraph (`86.52ms`) & MCP (`78.58ms`) recovery hits.
+  - **Suite & CLI Proof:** `68/68` unit + Red-Team Gauntlet tests passing (`140.58s`), `sleepbrain bench` (`8/8` domains in `26.56s`, `Avg Stdio RTT: 84.5ms`), `sleepbrain demo` (`75.5ms–78.7ms`), interactive `sleepbrain_v15_proof.html` (`v1.5 7/7 + v1.4 8/8 PASS`).
+
+**Next Compounding Leap for Target Date: 2027-01-07 (22 Days Left):**
+1. **`v1.6.0` — Autonomous Repo-Patch Watch Loop & Verified Team GitHub-PR Skill Registry:** Connect `DreamWatchDaemon` to continuous repo diff regression monitoring and verified PR-ready `.sbpack.json` skill registry bundles ahead of our **January 7, 2027** public reveal.
+
 
 
 

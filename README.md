@@ -1,8 +1,8 @@
-# SleepBrain v1.4.0 — Local Self-Healing Auto-Automation Compiler for AI Agents
+# SleepBrain v1.5.0 — Local Self-Healing Auto-Automation Compiler for AI Agents
 
-**Turn repetitive AI agent workflows into verified, `<100ms` local Python tools overnight — with automatic drift quarantine, composite fusion, and self-healing when formats or APIs change.**
+**Turn repetitive AI agent workflows into verified, `<100ms` local Python tools overnight (or automatically in the background) — with multi-process WAL concurrency, Zero-Trust portable SkillPacks, cross-framework quarantine, and self-healing when formats or APIs change.**
 
-Most persistent agents in late 2026 "dream" by rewriting **written English notes** — which bloats prompts and silently breaks when schemas or codebases change. **SleepBrain** compiles proven workflows and repository bug fixes into **AST-verified, subprocess-sandboxed Python tools** exposed via a **5-line Python SDK** or a **zero-dependency local MCP server (`sleepbrain mcp`)**.
+Most persistent agents in late 2026 "dream" by rewriting **written English notes** — which bloats prompts and silently breaks when schemas or codebases change. **SleepBrain** compiles proven workflows and repository bug fixes into **AST-verified, subprocess-sandboxed Python tools** exposed via a **5-line Python SDK** (OpenAI, Anthropic, LangGraph, MCP), a **zero-dependency local MCP server (`sleepbrain mcp`)**, a **background Dream Watch daemon (`sleepbrain watch`)**, and **signed Zero-Trust portable SkillPacks (`sleepbrain pack` / `import`)**.
 
 ---
 
@@ -11,15 +11,25 @@ Most persistent agents in late 2026 "dream" by rewriting **written English notes
 pip install -e .
 sleepbrain demo          # ~1.5s 6-act self-healing showdown (no model download needed)
 sleepbrain demo --live   # ~15–35s live local Qwen2.5-1.5B showdown
-sleepbrain bench         # ~32s 8-domain reproducible benchmark incl. MCP self-heal & Composite Chain Router
-sleepbrain mcp           # Start zero-dep JSON-RPC 2.0 MCP server on stdio
+sleepbrain bench         # ~27s 8-domain reproducible benchmark incl. MCP self-heal & Composite Chain Router
+sleepbrain mcp           # Start zero-dep JSON-RPC 2.0 MCP server on stdio (11 tools + live Watch sync)
 sleepbrain sleep         # Run overnight Sleep compilation, healing & pruning on .sleepbrain
+sleepbrain watch         # Run interrupt-safe background Dream Watch daemon over SQLite WAL
+sleepbrain pack -o team.sbpack.json --signing-key "$KEY"   # Export deterministic signed SkillPack
+sleepbrain import team.sbpack.json --signing-key "$KEY" --require-signature  # Zero-Trust verify & install
 sleepbrain replay        # Inspect curated real open-source GitHub bug specs
 ```
 
 ---
 
-## Live Proof 1: Multi-Day Composite Pipelines & Cost-Router on Qwen2.5-1.5B (`benchmarks/v13_composite_router.json`)
+## Measured Proof Highlights (`$0.00` Actual Local Spend)
+
+### 1. Background Dream Watch, 4-Process WAL Contention, Portable SkillPacks & Multi-Framework (`v1.5.0`, `benchmarks/v15_concurrent_watch_pack.json`)
+- **4 Parallel OS Processes Under Live SQLite WAL Contention (`2` Wake Callers + `1` Trace/Chain Writer + `1` `DreamWatchDaemon`):** **`40/40` concurrent Wake wins preserved (`0` lost writes, `0` `SQLITE_BUSY`/worker errors)** at **`79.05ms` Wake P50 (`89.98ms` P95)** while Sleep compiled & fused new skills continuously in background (`2.18s` wall clock).
+- **Zero-Trust Portable SkillPacks (`sleepbrain.pack.v1`, `.sbpack.json`):** Bit-for-bit deterministic export with automatic dependency closure (`13.65ms`), full AST + contract + `in`/`out` counterfactual schema perturbation + composite step-equivalence replay before any DB mutation (`964.43ms`), `81.79ms` post-import execution, and **`8/8 (100%)` Red-Team attacks blocked**.
+- **Shared-WAL Multi-Framework Self-Healing Loop (`OpenAI` + `Anthropic` + `LangGraph` + `MCP`):** OpenAI tool hit (`77.85ms`) → Anthropic triggers contract drift quarantine → OpenAI immediately blocked → Background `DreamWatchDaemon` heals atomic + re-fuses composite in **`612.14ms`** → LangGraph runs healed composite `v2` (`86.52ms`) & MCP runs atomic `v2` (`78.58ms`).
+
+### 2. Multi-Day Composite Pipelines & Cost-Router on Qwen2.5-1.5B (`benchmarks/v13_composite_router.json`)
 
 | Strategy | Accuracy (15 tasks / 4 days) | LLM Calls | Total Tokens | Skill Hits | Wall Clock |
 | --- | --- | --- | --- | --- | --- |
@@ -31,7 +41,7 @@ sleepbrain replay        # Inspect curated real open-source GitHub bug specs
 * **Day 4 Recovery Wave (`v2` Re-Fused Composites + Wake Chain):** **5/5 in `0` LLM calls and `0` tokens** (`607.76ms` total, `87.0ms–91.1ms` per `composite_hit`, `$0.00` actual local spend on `Qwen2.5-1.5B-Instruct-Q4_K_M`).
 * **Explicitly Badged MODELED Cloud Equivalence (if run on cloud APIs at list rates using exact measured token counts):** `gpt-4o`: **$0.007355** total (**$0.335 / 1k steady**) vs Raw `$0.019142` (`$1.2867 / 1k`) and Text Dreaming `$0.022255` (`$1.5075 / 1k`); `claude-3.5-sonnet`: **$0.009897** total (**$0.449 / 1k steady**) vs Raw `$0.026091` (`$1.753 / 1k`). Day 4 recovery wave costs **$0.00** everywhere.
 
-## Live Proof 2: Real External Agent Over `sleepbrain mcp` Stdio (`benchmarks/v12_mcp_self_heal.json`)
+### 3. Real External Agent Over `sleepbrain mcp` Stdio (`benchmarks/v12_mcp_self_heal.json`)
 Measured 100% locally across **6 restarted OS `stdio` subprocesses** (`MCPStdioClient` → `sleepbrain mcp`) using **`Qwen2.5-1.5B-Instruct-Q4_K_M`** (`2-core CPU, 7.8GB RAM, $0.00 actual local spend`, zero oracle leakage, `day1_shared_cold_start: true` with verified Day-1 traces recorded via `sleepbrain_record_trace`):
 
 | Baseline (`Qwen2.5-1.5B` Live) | Day 2: Unseen Transfer | Day 4: Post-Drift Recovery | Overall Pass | Total Tokens (vs Raw) | Avg Skill RTT (`0` Tok) | Modeled Steady-State Cloud (1k Tasks)* |
@@ -45,7 +55,7 @@ Measured 100% locally across **6 restarted OS `stdio` subprocesses** (`MCPStdioC
 
 ---
 
-## Live Proof 2: Surgical Cross-Repo `pytest` PRs & Real GitHub Replay (`benchmarks/v11_*.json`)
+### 4. Surgical Cross-Repo `pytest` PRs & Real GitHub Replay (`benchmarks/v11_*.json`)
 Measured 100% locally on **`Qwen2.5-1.5B-Instruct-Q4_K_M`** (`2-core CPU, $0.00 actual spend`, zero oracle leakage, `TracebackLocalizer` + `SurgicalRepoEditor`):
 
 | System (Same Live `Qwen2.5-1.5B`) | Day-1 `Probe A` | Unseen Tier 2 | Tier 3 Enterprise | Overall Pass | Total Tokens | Total Time |
@@ -58,7 +68,7 @@ Measured 100% locally on **`Qwen2.5-1.5B-Instruct-Q4_K_M`** (`2-core CPU, $0.00 
 
 ---
 
-## Live Proof 3: 4-Baseline Sequential Drift Showdown (`benchmarks/run_v10_proof.py`)
+### 5. 4-Baseline Sequential Drift Showdown (`benchmarks/run_v10_proof.py`)
 Measured 100% locally on **`Qwen2.5-1.5B-Instruct-Q4_K_M`** (`2-core CPU, 7.8GB RAM, $0.00 actual spend`, zero oracle leakage, `epoch1_shared_cold_start: true` with verified Day-1 traces shared identically across all 3 memory-enabled baselines):
 
 | System (Same Live `Qwen2.5-1.5B`) | Day 1: Cold Start | Day 2: Unseen Schemas | Day 3: Format Drift | Day 3B: Post-Heal | Overall Pass | Total Tokens (vs Raw) | Avg ms / Task |
@@ -68,9 +78,7 @@ Measured 100% locally on **`Qwen2.5-1.5B-Instruct-Q4_K_M`** (`2-core CPU, 7.8GB 
 | **Fixed Skills (`frozen_skills`)** | `0/4` (`0%`) | `4/4` (`100%`) | `1/4` (`25%`) | `1/4` (`25%`) | `6/16` (`37.5%`) | `1,009` (`+76.3%`) | `3,080 ms` |
 | **SleepBrain v1.0 (`sleepbrain_v1`)** | `0/4` (`0%`) | **`4/4` (`100%`)** | `1/4` (`3/3 quarantined`) | **`4/4` (`100%` self-healed!)** | **`9/16` (`56.2%`)** | **`2,032` (`+52.2%` saved)** | **`5,917 ms` (`2.2×` faster)** |
 
-* **Key Finding 1 (Written Notes Bloat):** Text-memory dreaming burned **30.3% more tokens** than raw AI while still scoring **0%**.
-* **Key Finding 2 (Drift Survival):** When formats mutated on Day 3, Frozen Skills crashed (`1/4` permanently broken), while SleepBrain’s `DriftGuard` **quarantined 3/3 drifted skills**, `SelfHealingSleep` **healed all 3/3 to `v2` overnight with 0 regressions**, and Day 3B ran **4/4 (100%) in `<100ms` with 0 AI tokens**.
-* Open `sleepbrain_v10_proof.html` (generated directly from `benchmarks/v10_results.json`) for interactive charts, `v1 → v2` Python diffs, and clearly badged modeled cloud-API equivalents.
+* Open `sleepbrain_v15_proof.html` (generated strictly from measured JSONs and live Gauntlet execution) for unified interactive charts across `v1.0–v1.5`.
 
 ---
 
@@ -79,11 +87,10 @@ Measured 100% locally on **`Qwen2.5-1.5B-Instruct-Q4_K_M`** (`2-core CPU, 7.8GB 
 from sleepbrain import SleepBrainEngine
 
 sb = SleepBrainEngine("./.sleepbrain")
+sb.start_watch()                                         # Optional background Dream Watch daemon over WAL
 sb.record_trace("Parse euro prices", wake_code, sample_in, verified_out)
-sb.record_chain_trace("Parse prices and clean tag", steps, sample_rows, golden_rows, composite_name="clean_price_tag")
-diff = sb.sleep(day=1)                                   # AST-lifts, fuses composites & counterfactual-verifies
-ok, out, msg = sb.call_skill("skill_parse_euro_prices", new_rows, field="total_eur")
-res = sb.route_and_run("Parse prices in 'total_eur' and clean tag in 'label'", new_rows)  # <100ms $0 composite_hit
+res = sb.dispatch_tool_call(openai_or_anthropic_or_langgraph_payload)  # Cross-framework DriftGuard + Sandbox
+sb.export_pack(["skill_parse_euro_prices"], output_path="team.sbpack.json", signing_key="secret")
 ```
 
 ---
@@ -108,20 +115,19 @@ claude mcp add sleepbrain -- sleepbrain mcp --workspace .sleepbrain
 }
 ```
 
-- **8 Core Tools:** `sleepbrain_record_trace` (supports declarative `output_contract`), `sleepbrain_record_chain`, `sleepbrain_route_task` (3-tier cost-cascade execution over `stdio`), `sleepbrain_retrieve_skills`, `sleepbrain_report_drift`, `sleepbrain_attach_drift_fix`, `sleepbrain_dream_now`, `sleepbrain_morning_diff`
-- **Dynamic Compiled Tools:** Every verified Sleep-compiled atomic (`skill:<name>`) or fused composite pipeline automatically registers in `tools/list` (with lifted parameter schemas + `notifications/tools/list_changed` push alerts on compile/fuse/quarantine/heal!)
-- **Resources:** `sleepbrain://compiled_skills.py`, `sleepbrain://morning_diff`, `sleepbrain://skill_store/stats`
+- **11 Core Tools:** `sleepbrain_record_trace`, `sleepbrain_record_chain`, `sleepbrain_route_task`, `sleepbrain_retrieve_skills`, `sleepbrain_report_drift`, `sleepbrain_attach_drift_fix`, `sleepbrain_dream_now`, `sleepbrain_morning_diff`, `sleepbrain_export_pack`, `sleepbrain_import_pack` (inline-only Zero-Trust verification), `sleepbrain_watch_status`
+- **Dynamic Compiled Tools:** Every verified Sleep-compiled atomic (`skill:<name>`) or fused composite pipeline automatically registers in `tools/list` (with lifted parameter schemas + `notifications/tools/list_changed` push alerts on compile/fuse/quarantine/heal or external background Watch updates!)
+- **Resources:** `sleepbrain://compiled_skills.py`, `sleepbrain://morning_diff`, `sleepbrain://skill_store/stats`, `sleepbrain://watch_status`
 
 ---
 
 ## Full Reproducibility
 ```bash
-python3 -m unittest discover -s tests -v                          # 61/61 unit, sandbox, Red-Team Gauntlet, MCP & pytest tests
-sleepbrain bench                                                 # 8-domain deterministic benchmark suite (~32s)
-sleepbrain demo --live                                           # 6-act live local Qwen2.5-1.5B showdown
-PYTHONPATH=. python3 benchmarks/build_v14_report.py              # Rebuilds sleepbrain_v14_proof.html & sleepbrain_v10_proof.html
-PYTHONPATH=. python3 benchmarks/run_v13_composite_router.py      # Live Qwen2.5-1.5B 4-baseline composite & cost-router proof
-PYTHONPATH=. python3 benchmarks/run_v12_mcp_self_heal.py         # Live Qwen2.5-1.5B 6-process OS stdio MCP self-heal proof
-PYTHONPATH=. python3 benchmarks/run_v11_surgical_and_github.py   # Live Qwen2.5-1.5B v1.1 surgical & OSS replay
-PYTHONPATH=. python3 benchmarks/run_v10_proof.py                 # Full 4-baseline live sequential proof (~7 min on 2-core CPU)
+python3 -m unittest discover -s tests -v                             # 68/68 unit, concurrency, Watch, Pack, Red-Team & MCP tests
+sleepbrain bench                                                    # 8-domain deterministic benchmark suite (~27s)
+sleepbrain demo                                                     # 6-act self-healing compiler demo (<100ms compiled hits)
+PYTHONPATH=. python3 benchmarks/run_v15_concurrent_watch_pack.py    # 4-proc WAL, Watch, Zero-Trust Pack & Multi-Framework benchmark
+PYTHONPATH=. python3 benchmarks/build_v15_report.py                 # Rebuilds sleepbrain_v15_proof.html, v14 & v10 proofs
+PYTHONPATH=. python3 benchmarks/run_v13_composite_router.py         # Live Qwen2.5-1.5B 4-baseline composite & cost-router proof
+PYTHONPATH=. python3 benchmarks/run_v12_mcp_self_heal.py            # Live Qwen2.5-1.5B 6-process OS stdio MCP self-heal proof
 ```
