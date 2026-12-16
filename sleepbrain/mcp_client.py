@@ -36,7 +36,7 @@ class MCPStdioClient:
         server_cmd: Optional[Sequence[str]] = None,
         timeout_s: float = 10.0,
         client_name: str = "sleepbrain-mcp-client",
-        client_version: str = "1.4.0",
+        client_version: str = "1.5.0",
     ):
         self.workspace_dir = workspace_dir
         self.server_cmd = list(
@@ -391,6 +391,47 @@ class MCPStdioClient:
 
     def morning_diff(self) -> Dict[str, Any]:
         return self.call_tool("sleepbrain_morning_diff", {})
+
+    def export_pack(
+        self,
+        skill_names: Optional[List[str]] = None,
+        include_dependents: bool = False,
+        include_telemetry: bool = False,
+        signing_key: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        args: Dict[str, Any] = {
+            "include_dependents": include_dependents,
+            "include_telemetry": include_telemetry,
+        }
+        if skill_names is not None:
+            args["skill_names"] = skill_names
+        if signing_key is not None:
+            args["signing_key"] = signing_key
+        return self.call_tool("sleepbrain_export_pack", args)
+
+    def import_pack(
+        self,
+        pack: Dict[str, Any],
+        on_conflict: str = "error",
+        signing_key: Optional[str] = None,
+        require_signature: bool = False,
+        allow_repo_skills: bool = False,
+        day: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        args: Dict[str, Any] = {
+            "pack": pack,
+            "on_conflict": on_conflict,
+            "require_signature": require_signature,
+            "allow_repo_skills": allow_repo_skills,
+        }
+        if signing_key is not None:
+            args["signing_key"] = signing_key
+        if day is not None:
+            args["day"] = day
+        return self.call_tool("sleepbrain_import_pack", args)
+
+    def watch_status(self) -> Dict[str, Any]:
+        return self.call_tool("sleepbrain_watch_status", {})
 
     def call_skill(
         self,

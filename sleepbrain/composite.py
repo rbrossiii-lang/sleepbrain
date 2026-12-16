@@ -760,7 +760,9 @@ class CompositeSkillSynthesizer:
             composite_steps=composite_steps_meta,
         )
         if persist:
-            self.store.upsert(rec)
+            ok_up, msg_up = self.store.upsert_compiled_skill(rec)
+            if not ok_up:
+                return None, msg_up
         return rec, "fused"
 
     def refuse_from_dependencies(

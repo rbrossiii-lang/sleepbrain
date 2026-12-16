@@ -6,6 +6,7 @@ all 4 domains in ~5 seconds on any laptop CPU (zero API keys required).
 """
 
 import argparse
+import json
 import sys
 import time
 
@@ -437,8 +438,153 @@ def cmd_replay(
             print(res.git_diff[:500])
 
 
+def cmd_watch(
+    workspace: str,
+    poll_interval_s: float = 0.5,
+    idle_debounce_s: float = 0.4,
+    max_batch_wait_s: float = 2.0,
+    day: int | None = None,
+    day_auto: bool = False,
+    expiry_days: int = 3,
+    min_uses: int = 2,
+    min_chain_occurrences: int = 2,
+    once: bool = False,
+    status_only: bool = False,
+    max_cycles: int | None = None,
+    as_json: bool = False,
+):
+    from sleepbrain.watch import DreamWatchDaemon, WatchConfig, read_watch_status
+
+    if status_only:
+        st = read_watch_status(workspace)
+        if as_json:
+            print(json.dumps(st, indent=2))
+        else:
+            ws = st.get("watch_state") or {}
+            pending = st.get("pending") or {}
+            print(
+                f"SleepBrain Watch Status ({workspace}) | active={ws.get('active', False)} | "
+                f"day={st.get('current_day')} | seq={st.get('mutation_seq')} | "
+                f"pending={pending}"
+            )
+        return 0
+
+    cfg = WatchConfig(
+        poll_interval_s=poll_interval_s,
+        idle_debounce_s=idle_debounce_s,
+        max_batch_wait_s=max_batch_wait_s,
+        expiry_days=expiry_days,
+        min_uses=min_uses,
+        min_chain_occurrences=min_chain_occurrences,
+        day=day,
+        day_auto=day_auto,
+        max_cycles=max_cycles,
+    )
+    daemon = DreamWatchDaemon(workspace_dir=workspace, config=cfg)
+    try:
+        if once:
+            res = daemon.run_once(force=True).to_dict()
+            if as_json:
+                print(json.dumps(res, indent=2))
+            else:
+                print(
+                    f"[Watch] day={res['day']} ran_sleep={res['ran_sleep']} "
+                    f"compiled={res['compiled']} fused={res['fused']} healed={res['healed']} "
+                    f"pruned={res['pruned']} ({res['duration_ms']}ms)"
+                )
+            return 0
+        daemon.run_forever(install_signal_handlers=True)
+        return 0
+    finally:
+        daemon.stop()
+
+
+def cmd_pack(
+    workspace: str,
+    output_path: str | None = None,
+    skill_names: list[str] | None = None,
+    include_dependents: bool = False,
+    include_telemetry: bool = False,
+    signing_key: str | None = None,
+    as_json: bool = False,
+):
+    from sleepbrain.sdk import SleepBrainEngine
+
+    sb = SleepBrainEngine(workspace_dir=workspace)
+    try:
+        res = sb.export_pack(
+            skill_names=skill_names if skill_names else None,
+            output_path=output_path,
+            include_dependents=include_dependents,
+            include_telemetry=include_telemetry,
+            signing_key=signing_key,
+        )
+        if as_json:
+            print(json.dumps(res["pack"] if output_path is None else {k: v for k, v in res.items() if k != "pack"}, indent=2))
+        else:
+            print(
+                f"Exported {res['skill_count']} skill(s) {res['skill_names']} "
+                f"(manifest={res['manifest_sha256'][:12]}..., signed={res['signed']})"
+                + (f" -> {res['output_path']}" if res["output_path"] else "")
+            )
+    finally:
+        sb.close()
+
+
+def cmd_import(
+    pack_path: str,
+    workspace: str = ".sleepbrain",
+    on_conflict: str = "error",
+    signing_key: str | None = None,
+    require_signature: bool = False,
+    allow_repo_skills: bool = True,
+    verify_only: bool = False,
+    day: int | None = None,
+    as_json: bool = False,
+):
+    from sleepbrain.sdk import SleepBrainEngine
+
+    sb = SleepBrainEngine(workspace_dir=workspace)
+    try:
+        if verify_only:
+            ordered, summary = sb.pack_manager.verify_pack(
+                pack_path,
+                signing_key=signing_key,
+                require_signature=require_signature,
+                allow_repo_skills=allow_repo_skills,
+                timeout_s=sb.timeout_s,
+            )
+            out = {**summary, "verify_only": True, "skills": [s.name for s in ordered]}
+        else:
+            out = sb.import_pack(
+                pack_path,
+                on_conflict=on_conflict,
+                signing_key=signing_key,
+                require_signature=require_signature,
+                allow_repo_skills=allow_repo_skills,
+                day=day,
+            )
+        if as_json:
+            print(json.dumps(out, indent=2))
+        elif verify_only:
+            print(
+                f"Verified {out['skill_count']} skill(s) {out['verified_skills']} "
+                f"(manifest={out['manifest_sha256'][:12]}..., signed={out['signature_verified']})"
+            )
+        else:
+            print(
+                f"Imported {out['imported']} | skipped={out['skipped']} | bumped={out['bumped']} "
+                f"(manifest={out['manifest_sha256'][:12]}...)"
+            )
+    finally:
+        sb.close()
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="sleepbrain", description="SleepBrain v1.4 — Local Self-Healing Auto-Automation Compiler & Cost-Router")
+    parser = argparse.ArgumentParser(
+        prog="sleepbrain",
+        description="SleepBrain v1.5 — Local Self-Healing Auto-Automation Compiler, Dream Watch & Skill Packs",
+    )
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("bench", help="Run the cross-domain Code-Compiling Sleep benchmark suite")
     p_mcp = sub.add_parser("mcp", help="Start the zero-dependency local MCP server on stdio")
@@ -449,6 +595,38 @@ def main(argv=None):
     p_sl.add_argument("--expiry-days", type=int, default=3, help="Prune unused skills older than N days")
     p_sl.add_argument("--min-uses", type=int, default=2, help="Minimum uses to keep a skill from pruning")
     p_sl.add_argument("--min-chain-occurrences", type=int, default=2, help="Minimum repeated chain traces to fuse into a composite skill")
+    p_wt = sub.add_parser("watch", help="Run the background Dream Watch consolidation daemon on a WAL workspace")
+    p_wt.add_argument("--workspace", default=".sleepbrain", help="Workspace directory for SQLite skill store")
+    p_wt.add_argument("--poll-interval", type=float, default=0.5, help="Poll interval in seconds")
+    p_wt.add_argument("--debounce", type=float, default=0.4, help="Idle debounce wait before compiling burst")
+    p_wt.add_argument("--max-batch-wait", type=float, default=2.0, help="Anti-starvation max wait before consolidating")
+    p_wt.add_argument("--day", type=int, default=None, help="Optional fixed logical day override")
+    p_wt.add_argument("--day-auto", action="store_true", help="Advance logical day counter automatically on cycles")
+    p_wt.add_argument("--expiry-days", type=int, default=3, help="Prune unused skills older than N days")
+    p_wt.add_argument("--min-uses", type=int, default=2, help="Minimum uses to keep a skill from pruning")
+    p_wt.add_argument("--min-chain-occurrences", type=int, default=2, help="Minimum repeated chain traces to fuse")
+    p_wt.add_argument("--once", action="store_true", help="Run one forced consolidation cycle and exit")
+    p_wt.add_argument("--status", action="store_true", help="Inspect watch daemon status and pending queues")
+    p_wt.add_argument("--max-cycles", type=int, default=None, help="Stop cleanly after N poll cycles")
+    p_wt.add_argument("--json", action="store_true", help="Emit structured JSON output")
+    p_pk = sub.add_parser("pack", help="Export verified skills (with dependency closure) into a `.sbpack.json` bundle")
+    p_pk.add_argument("--workspace", default=".sleepbrain", help="Workspace directory for SQLite skill store")
+    p_pk.add_argument("-o", "--output", default="sleepbrain_pack.sbpack.json", help="Output `.sbpack.json` file path")
+    p_pk.add_argument("--skills", nargs="*", default=None, help="Specific skill names to export (default: all active)")
+    p_pk.add_argument("--include-dependents", action="store_true", help="Also include active composite dependents")
+    p_pk.add_argument("--include-telemetry", action="store_true", help="Include local usage/latency counters")
+    p_pk.add_argument("--signing-key", default=None, help="Optional HMAC-SHA256 signing key")
+    p_pk.add_argument("--json", action="store_true", help="Emit structured JSON summary")
+    p_im = sub.add_parser("import", help="Zero-Trust verify and import a `.sbpack.json` SkillPack")
+    p_im.add_argument("pack_path", help="Path to `.sbpack.json` pack file")
+    p_im.add_argument("--workspace", default=".sleepbrain", help="Workspace directory for SQLite skill store")
+    p_im.add_argument("--on-conflict", choices=["error", "skip", "overwrite", "bump_version"], default="error", help="Conflict resolution policy")
+    p_im.add_argument("--signing-key", default=None, help="HMAC-SHA256 verification key")
+    p_im.add_argument("--require-signature", action="store_true", help="Reject unsigned packs")
+    p_im.add_argument("--no-repo-skills", action="store_true", help="Reject repo-patching skills during import")
+    p_im.add_argument("--verify-only", action="store_true", help="Verify pack integrity and sandbox tests without modifying store")
+    p_im.add_argument("--day", type=int, default=None, help="Logical day number")
+    p_im.add_argument("--json", action="store_true", help="Emit structured JSON summary")
     p_sk = sub.add_parser("skills", help="List all Sleep-compiled skills in the local store")
     p_sk.add_argument("--workspace", default=".sleepbrain", help="Workspace directory for SQLite skill store")
     p_demo = sub.add_parser("demo", help="Run the 6-act self-healing skill compiler terminal showdown")
@@ -476,6 +654,44 @@ def main(argv=None):
             expiry_days=args.expiry_days,
             min_uses=args.min_uses,
             min_chain_occurrences=args.min_chain_occurrences,
+        )
+    elif args.command == "watch":
+        return cmd_watch(
+            args.workspace,
+            poll_interval_s=args.poll_interval,
+            idle_debounce_s=args.debounce,
+            max_batch_wait_s=args.max_batch_wait,
+            day=args.day,
+            day_auto=args.day_auto,
+            expiry_days=args.expiry_days,
+            min_uses=args.min_uses,
+            min_chain_occurrences=args.min_chain_occurrences,
+            once=args.once,
+            status_only=args.status,
+            max_cycles=args.max_cycles,
+            as_json=args.json,
+        )
+    elif args.command == "pack":
+        cmd_pack(
+            args.workspace,
+            output_path=args.output,
+            skill_names=args.skills,
+            include_dependents=args.include_dependents,
+            include_telemetry=args.include_telemetry,
+            signing_key=args.signing_key,
+            as_json=args.json,
+        )
+    elif args.command == "import":
+        cmd_import(
+            args.pack_path,
+            workspace=args.workspace,
+            on_conflict=args.on_conflict,
+            signing_key=args.signing_key,
+            require_signature=args.require_signature,
+            allow_repo_skills=(not args.no_repo_skills),
+            verify_only=args.verify_only,
+            day=args.day,
+            as_json=args.json,
         )
     elif args.command == "skills":
         cmd_skills(args.workspace)

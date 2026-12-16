@@ -349,7 +349,7 @@ class TestV14RedTeamGauntlet(unittest.TestCase):
             sb.close()
 
     def test_08_sdk_bool_and_mcp_nan_bigint_bounds_and_static_audit(self):
-        self.assertEqual(SLEEPBRAIN_VERSION, "1.4.0")
+        self.assertEqual(SLEEPBRAIN_VERSION, "1.5.0")
 
         # 8a. SDK rejects bool in int parameters across lifecycle APIs
         sb = SleepBrainEngine(workspace_dir=self.ws)
@@ -421,17 +421,20 @@ class TestV14RedTeamGauntlet(unittest.TestCase):
         core_files = (
             "composite.py",
             "contracts.py",
+            "frameworks.py",
             "git_sandbox.py",
             "healer.py",
             "llm_synthesizer.py",
             "mcp_client.py",
             "mcp_server.py",
+            "pack.py",
             "repo_synthesizer.py",
             "router.py",
             "sandbox.py",
             "sdk.py",
             "skill_store.py",
             "surgical_editor.py",
+            "watch.py",
         )
         forbidden_all = (
             "expected_data",
@@ -445,14 +448,17 @@ class TestV14RedTeamGauntlet(unittest.TestCase):
         zero_template_modules = {
             "composite.py",
             "contracts.py",
+            "frameworks.py",
             "healer.py",
             "llm_synthesizer.py",
             "mcp_client.py",
             "mcp_server.py",
+            "pack.py",
             "router.py",
             "sandbox.py",
             "sdk.py",
             "skill_store.py",
+            "watch.py",
         }
         for fname in core_files:
             src = (pkg_dir / fname).read_text(encoding="utf-8")
