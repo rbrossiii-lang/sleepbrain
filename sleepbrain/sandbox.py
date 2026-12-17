@@ -196,6 +196,12 @@ class HardenedASTGate:
                     if alias.asname and (alias.asname.startswith("_") or cls._is_forbidden_ident(alias.asname)):
                         return False, f"Forbidden from-import alias: {alias.asname}"
             elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                if getattr(node, "decorator_list", None) and not extra_allowed_imports:
+                    return False, "Forbidden decorator on definition"
+                for tp in getattr(node, "type_params", ()) or ():
+                    tp_name = getattr(tp, "name", None)
+                    if cls._is_forbidden_ident(tp_name):
+                        return False, f"Forbidden type parameter name: {tp_name}"
                 if cls._is_forbidden_ident(node.name) and not (
                     isinstance(node, ast.FunctionDef)
                     and node.name == "__init__"
@@ -211,6 +217,8 @@ class HardenedASTGate:
                     for a in all_args:
                         if cls._is_forbidden_ident(a.arg):
                             return False, f"Forbidden parameter name: {a.arg}"
+            elif hasattr(ast, "TypeAlias") and isinstance(node, ast.TypeAlias):
+                return False, "Forbidden type alias statement"
             elif isinstance(node, ast.ExceptHandler):
                 if cls._is_forbidden_ident(node.name):
                     return False, f"Forbidden exception binding name: {node.name}"

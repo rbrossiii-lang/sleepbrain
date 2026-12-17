@@ -1,0 +1,60 @@
+{
+  "benchmark": "sleepbrain_v15_watch_pack_multiagent",
+  "version": "1.5.0",
+  "measurement_honesty": "100% real executed local multi-process OS runs ($0.00 actual spend). No simulated or extrapolated LLM token claims.",
+  "hardware": "4-core CPU, Python 3.12.16",
+  "total_elapsed_ms": 7023.1,
+  "concurrent_wal_and_watch": {
+    "os_processes_concurrent": 6,
+    "worker_errors": [],
+    "watch_ready": true,
+    "expected_concurrent_wins": 24,
+    "measured_concurrent_wins": 24,
+    "zero_lost_updates": true,
+    "mcp_cross_process_list_changed": true,
+    "mcp_saw_watch_composite": true,
+    "drift_quarantined": true,
+    "watch_healed_composite_v2": true,
+    "v2_post_heal_mcp_ok": true,
+    "watch_sigterm_clean": true,
+    "crash_recovery_ok": true,
+    "elapsed_ms": 3002.46
+  },
+  "skill_pack_and_frameworks": {
+    "deterministic_digest_match": true,
+    "manifest_sha256": "7d48f0b537e3560e5df0898dff57cae0952880d5fb472b9c362e7b5e2d3fd128",
+    "imported_skills": [
+      "fw_int",
+      "fw_tag",
+      "fw_comp_qt"
+    ],
+    "telemetry_reset_to_zero": true,
+    "export_ms": 10.91,
+    "import_verify_ms": 1316.71,
+    "red_team_attacks_blocked": "10/10",
+    "red_team_attacks_blocked_count": 10,
+    "red_team_attacks_total": 10,
+    "framework_dispatch": {
+      "openai": {
+        "passed": true,
+        "elapsed_ms": 87.35,
+        "llm_tokens": 0
+      },
+      "anthropic": {
+        "passed": true,
+        "elapsed_ms": 98.51,
+        "llm_tokens": 0
+      },
+      "langchain": {
+        "passed": true,
+        "elapsed_ms": 104.2,
+        "llm_tokens": 0
+      },
+      "mcp": {
+        "passed": true,
+        "elapsed_ms": 91.33,
+        "llm_tokens": 0
+      }
+    }
+  }
+}

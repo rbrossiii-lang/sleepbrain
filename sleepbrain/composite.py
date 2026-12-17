@@ -462,7 +462,7 @@ class CompositeSkillSynthesizer:
                     return False, f"Composite contract failed on evidence #{idx}: {msg_c}"
 
         # Counterfactual Schema-Perturbation Check on primary evidence case (for row pipelines)
-        if not is_repo and evidence_cases and isinstance(evidence_cases[0].input_args[0], (list, dict)):
+        if not is_repo and evidence_cases and evidence_cases[0].input_args and isinstance(evidence_cases[0].input_args[0], (list, dict)):
             ev0 = evidence_cases[0]
             s_in = ev0.input_args[0]
             rows_in = s_in if isinstance(s_in, list) else [s_in]
@@ -760,7 +760,15 @@ class CompositeSkillSynthesizer:
             composite_steps=composite_steps_meta,
         )
         if persist:
-            self.store.upsert(rec)
+            exp_deps = {sk.name: sk.version for sk in constituents}
+            ok_prom, prom_msg = self.store.promote_skill_version(
+                rec,
+                expected_old_version=existing_rec.version if existing_rec else None,
+                forbid_if_quarantined=True,
+                expected_active_deps=exp_deps,
+            )
+            if not ok_prom:
+                return None, prom_msg
         return rec, "fused"
 
     def refuse_from_dependencies(

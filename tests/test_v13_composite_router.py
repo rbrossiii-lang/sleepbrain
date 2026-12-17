@@ -114,7 +114,7 @@ class TestV13CompositeRouter(unittest.TestCase):
         sb.sleep(day=day)
 
     def test_01_version_and_chain_fusion_polymorphism(self):
-        self.assertRegex(SLEEPBRAIN_VERSION, r"^1\.(?:3|4)\.\d+$")
+        self.assertRegex(SLEEPBRAIN_VERSION, r"^1\.(?:3|4|5)\.\d+$")
         sb = SleepBrainEngine(workspace_dir=self.ws)
         try:
             self._seed_atomics(sb, day=1)

@@ -349,7 +349,7 @@ class TestV14RedTeamGauntlet(unittest.TestCase):
             sb.close()
 
     def test_08_sdk_bool_and_mcp_nan_bigint_bounds_and_static_audit(self):
-        self.assertEqual(SLEEPBRAIN_VERSION, "1.4.0")
+        self.assertRegex(SLEEPBRAIN_VERSION, r"^1\.(?:4|5)\.\d+$")
 
         # 8a. SDK rejects bool in int parameters across lifecycle APIs
         sb = SleepBrainEngine(workspace_dir=self.ws)
