@@ -326,5 +326,9 @@ def evaluate_contract(
                         missing = [k for k in ir.keys() if k not in orow]
                         if missing:
                             return False, f"Contract failed at row {idx}: dropped keys {missing}"
+            elif isinstance(in_first, dict) and isinstance(output_value, dict):
+                missing = [k for k in in_first.keys() if k not in output_value]
+                if missing:
+                    return False, f"Contract failed: dropped keys {missing}"
 
     return True, "ok"

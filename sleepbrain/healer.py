@@ -76,7 +76,8 @@ def _allowed_kwarg_names(source_code: str, fn_name: str) -> Set[str]:
         tree = ast.parse(source_code)
         for node in tree.body:
             if isinstance(node, ast.FunctionDef) and node.name == fn_name:
-                pos_tail = [a.arg for a in node.args.args[1:]]
+                # Only non-positional-only parameters after arg #0 can be passed by keyword
+                pos_tail = [a.arg for a in (list(node.args.posonlyargs) + list(node.args.args))[len(node.args.posonlyargs) or 1:]]
                 kw_only = [a.arg for a in node.args.kwonlyargs]
                 return set(pos_tail) | set(kw_only)
     except SyntaxError:
@@ -175,6 +176,7 @@ class DriftGuard:
             return False, None, f"Skill `{name}` not found"
         if skill.status != "active":
             return False, None, f"Skill `{name}` is {skill.status} (fallback to AI)"
+        skill_version = skill.version
 
         call_kw = dict(kwargs or {})
         allowed_kw = _allowed_kwarg_names(skill.source_code, skill.name)
@@ -229,13 +231,16 @@ class DriftGuard:
                     drift_reason = dec_reason
 
         if drift_reason:
-            self._record_quarantine(
+            ev_id = self._record_quarantine(
                 skill_name=name,
                 day=eff_day,
                 reason=drift_reason,
                 input_args=list(args),
                 input_kwargs=call_kw,
+                expected_version=skill_version,
             )
+            if ev_id == 0:
+                return False, None, f"Skill `{name}` updated concurrently during execution"
             return False, None, f"QUARANTINED `{name}`: {drift_reason}"
 
         ms_saved = max(0.0, est_llm_ms - res.elapsed_ms)
@@ -245,6 +250,7 @@ class DriftGuard:
             day=eff_day,
             tokens_saved=est_tokens_saved,
             ms_saved=ms_saved,
+            expected_version=skill_version,
         )
         return True, res.value, "ok"
 
@@ -267,11 +273,9 @@ class DriftGuard:
         expected_output: Any = None,
         has_expected_output: bool = False,
         record_failure_outcome: bool = True,
+        expected_version: Optional[int] = None,
     ) -> int:
-        self.store.set_status(skill_name, "quarantined")
-        if record_failure_outcome:
-            self.store.record_outcome(skill_name, won=False, day=day)
-        ev_id = self.store.enqueue_drift_event(
+        ev_id, _, did_q = self.store.quarantine_skill_atomic(
             skill_name=skill_name,
             day=day,
             reason=reason,
@@ -280,21 +284,23 @@ class DriftGuard:
             healed_wake_code=healed_wake_code,
             expected_output=copy.deepcopy(expected_output) if has_expected_output else None,
             has_expected_output=has_expected_output,
+            record_failure_outcome=record_failure_outcome,
+            expected_version=expected_version,
         )
-        self.drift_queue.append(
-            DriftEvent(
-                skill_name=skill_name,
-                day=day,
-                reason=reason,
-                input_args=copy.deepcopy(input_args),
-                input_kwargs=copy.deepcopy(input_kwargs or {}),
-                healed_wake_code=healed_wake_code,
-                expected_output=copy.deepcopy(expected_output) if has_expected_output else None,
-                has_expected_output=has_expected_output,
-                event_id=ev_id,
+        if did_q and ev_id > 0:
+            self.drift_queue.append(
+                DriftEvent(
+                    skill_name=skill_name,
+                    day=day,
+                    reason=reason,
+                    input_args=copy.deepcopy(input_args),
+                    input_kwargs=copy.deepcopy(input_kwargs or {}),
+                    healed_wake_code=healed_wake_code,
+                    expected_output=copy.deepcopy(expected_output) if has_expected_output else None,
+                    has_expected_output=has_expected_output,
+                    event_id=ev_id,
+                )
             )
-        )
-        self._cascade_quarantine_dependents(skill_name, day=day, reason=reason)
         return ev_id
 
     def report_drift(
@@ -308,7 +314,7 @@ class DriftGuard:
         has_expected_output: bool = False,
         day: Optional[int] = None,
     ) -> int:
-        """Quarantine a skill on downstream/semantic drift and persist a DriftEvent."""
+        """Quarantine a skill on downstream/semantic drift and persist a DriftEvent atomically."""
         skill = self.store.get(skill_name)
         if skill is None:
             raise ValueError(f"Skill `{skill_name}` not found")
@@ -321,33 +327,22 @@ class DriftGuard:
                 raise ValueError(f"Unsafe fixed_code rejected by HardenedASTGate: {gate_msg}")
 
         eff_day = self.store.get_current_day(default=1) if day is None else int(day)
-        reverted = False
-        if skill.last_win_tokens > 0 or skill.last_win_ms > 0.0:
-            reverted = self.store.revert_last_win_to_failure(skill_name, eff_day)
-
         eff_has_exp = bool(has_expected_output or (expected_output is not None))
-        if fixed_code is not None and eff_has_exp:
-            pending_unfixed = [
-                e for e in self.store.list_drift_events(status="pending")
-                if e.skill_name == skill_name and e.healed_wake_code is None
-            ]
-            if pending_unfixed:
-                self.store.set_status(skill_name, "quarantined")
-                self._cascade_quarantine_dependents(skill_name, day=eff_day, reason=reason)
-                self.attach_fallback_fix(skill_name, fixed_code, expected_output)
-                return int(pending_unfixed[-1].event_id or 0)
-
-        return self._record_quarantine(
+        ev_id, _, _ = self.store.quarantine_skill_atomic(
             skill_name=skill_name,
             day=eff_day,
             reason=reason,
-            input_args=[sample_input],
-            input_kwargs=input_kwargs or {},
+            input_args=[copy.deepcopy(sample_input)],
+            input_kwargs=copy.deepcopy(input_kwargs or {}),
             healed_wake_code=fixed_code,
-            expected_output=expected_output,
+            expected_output=copy.deepcopy(expected_output) if eff_has_exp else None,
             has_expected_output=eff_has_exp,
-            record_failure_outcome=not reverted,
+            record_failure_outcome=True,
+            revert_last_win=True,
+            attach_to_pending_if_unfixed=True,
         )
+        self._sync_from_store()
+        return ev_id
 
     def attach_fallback_fix(self, skill_name: str, fixed_code: str, expected_output: Any) -> bool:
         """Attach the AI's verified fallback fix to the latest DriftEvent for overnight healing."""
@@ -360,18 +355,9 @@ class DriftGuard:
         if not ok_gate:
             raise ValueError(f"Unsafe fixed_code rejected by HardenedASTGate: {gate_msg}")
 
-        attached_mem = False
-        for ev in reversed(self.drift_queue):
-            if ev.skill_name == skill_name and ev.healed_wake_code is None:
-                ev.healed_wake_code = fixed_code
-                ev.expected_output = copy.deepcopy(expected_output)
-                ev.has_expected_output = True
-                attached_mem = True
-                break
         attached_db = self.store.attach_drift_fix(skill_name, fixed_code, expected_output)
-        if not attached_mem and attached_db:
-            self._sync_from_store()
-        return attached_mem or attached_db
+        self._sync_from_store()
+        return attached_db
 
 
 class SelfHealingSleep:
@@ -396,8 +382,11 @@ class SelfHealingSleep:
         expiry_days: int = 3,
         min_uses: int = 2,
         skip_prune: bool = False,
+        monotonic_day: bool = False,
     ) -> MorningDiff:
-        self.store.set_current_day(day)
+        from sleepbrain.llm_synthesizer import _is_pure_single_function_module
+
+        self.store.set_current_day(day, monotonic=monotonic_day)
         diff = MorningDiff(day=day)
         quarantined_names = [s.name for s in self.store.list_skills(status="quarantined")]
         diff.quarantined = list(quarantined_names)
@@ -431,7 +420,10 @@ class SelfHealingSleep:
 
         healed_set: Set[str] = set()
         remaining_queue: List[DriftEvent] = []
+        resolved_event_ids: Set[int] = set()
         for ev in events_to_process:
+            if ev.event_id is not None and ev.event_id in resolved_event_ids:
+                continue
             has_exp = ev.has_expected_output or (ev.expected_output is not None)
             if not ev.healed_wake_code or not has_exp:
                 remaining_queue.append(ev)
@@ -442,6 +434,42 @@ class SelfHealingSleep:
                 if ev.event_id is not None:
                     self.store.resolve_drift_event(ev.event_id, status="dropped")
                 continue
+
+            already_healed_here = old_skill.name in healed_set
+            if already_healed_here and old_skill.status == "active":
+                cur_defaults = _extract_ast_defaults(old_skill.source_code, old_skill.name)
+                cur_allowed = _allowed_kwarg_names(old_skill.source_code, old_skill.name)
+                cur_kw = {k: v for k, v in (ev.input_kwargs or {}).items() if k in cur_allowed}
+                if old_skill.is_repo and ev.input_args and isinstance(ev.input_args[0], dict):
+                    chk_cur = SubprocessSandbox.run_repo(
+                        code=old_skill.source_code,
+                        fn_name=old_skill.name,
+                        files=ev.input_args[0],
+                        kwargs=cur_kw,
+                        timeout_s=self.guard.timeout_s,
+                    )
+                else:
+                    chk_cur = SubprocessSandbox.run(
+                        code=old_skill.source_code,
+                        fn_name=old_skill.name,
+                        args=tuple(ev.input_args),
+                        kwargs=cur_kw,
+                        timeout_s=self.guard.timeout_s,
+                    )
+                c_ok = True
+                if chk_cur.ok and chk_cur.value == ev.expected_output and old_skill.output_contract:
+                    c_ok, _ = evaluate_contract(
+                        old_skill.output_contract,
+                        chk_cur.value,
+                        input_args=tuple(ev.input_args),
+                        call_kwargs=cur_kw,
+                        default_kwargs=cur_defaults,
+                    )
+                if chk_cur.ok and chk_cur.value == ev.expected_output and c_ok:
+                    if ev.event_id is not None:
+                        self.store.resolve_drift_events_by_ids([ev.event_id], status="resolved")
+                        resolved_event_ids.add(ev.event_id)
+                    continue
 
             is_repo_skill = bool(old_skill.is_repo)
             if is_repo_skill:
@@ -471,6 +499,14 @@ class SelfHealingSleep:
                         heal_sig = f"{old_skill.name}({', '.join(arg_names)})"
                 except SyntaxError:
                     pass
+
+                ok_r_ast, _ = HardenedASTGate.check(
+                    heal_code, extra_allowed_imports={"ast", "typing", "synthesized_repo_skills"}
+                )
+                ok_r_pure, _ = _is_pure_single_function_module(heal_code, old_skill.name)
+                if not ok_r_ast or not ok_r_pure:
+                    remaining_queue.append(ev)
+                    continue
 
                 sample_files = ev.input_args[0] if ev.input_args and isinstance(ev.input_args[0], dict) else {}
                 chk = SubprocessSandbox.run_repo(
@@ -527,7 +563,9 @@ class SelfHealingSleep:
                     default_kwargs=new_defaults,
                 )
                 if not ok_new_c:
-                    self.store.set_status(old_skill.name, "quarantined")
+                    if not already_healed_here:
+                        self.store.set_status(old_skill.name, "quarantined")
+                        self.guard._cascade_quarantine_dependents(old_skill.name, day=day, reason="drift_heal_contract_failed")
                     remaining_queue.append(ev)
                     continue
 
@@ -574,7 +612,9 @@ class SelfHealingSleep:
                 )
 
             if not all_prior_ok:
-                self.store.set_status(old_skill.name, "quarantined")
+                if not already_healed_here:
+                    self.store.set_status(old_skill.name, "quarantined")
+                    self.guard._cascade_quarantine_dependents(old_skill.name, day=day, reason="drift_heal_regression")
                 remaining_queue.append(ev)
                 continue
 
@@ -608,23 +648,50 @@ class SelfHealingSleep:
             healed_rec.is_repo = is_repo_skill
             healed_rec.last_win_tokens = 0
             healed_rec.last_win_ms = 0.0
-            healed_rec.depth = old_skill.depth
-            healed_rec.dependencies = list(old_skill.dependencies)
-            if old_skill.depth >= 2:
-                refreshed_steps = []
-                for sm in old_skill.composite_steps:
-                    if isinstance(sm, dict):
-                        sc = dict(sm)
-                        dep_r = self.store.get(str(sc.get("skill", "")))
-                        if dep_r is not None:
-                            sc["version"] = dep_r.version
-                        refreshed_steps.append(sc)
-                healed_rec.composite_steps = refreshed_steps
-            else:
-                healed_rec.composite_steps = []
-            self.store.upsert(healed_rec)
-            self.store.resolve_skill_pending_drift_events(old_skill.name, status="resolved")
-            remaining_queue = [r for r in remaining_queue if r.skill_name != old_skill.name]
+            # Direct flat Wake replacement demotes any composite cleanly to atomic standalone depth=1
+            healed_rec.depth = 1
+            healed_rec.dependencies = []
+            healed_rec.composite_steps = []
+
+            ok_prom, _ = self.store.promote_skill_version(
+                healed_rec, expected_old_version=old_skill.version, forbid_if_quarantined=False
+            )
+            if not ok_prom:
+                remaining_queue.append(ev)
+                continue
+
+            # Resolve ONLY events from this Sleep snapshot for `old_skill.name` (never wipe newer concurrent drift)
+            ids_to_resolve: List[int] = []
+            if ev.event_id is not None:
+                ids_to_resolve.append(ev.event_id)
+                resolved_event_ids.add(ev.event_id)
+            for other_ev in events_to_process:
+                if other_ev.skill_name != old_skill.name or other_ev.event_id is None:
+                    continue
+                if other_ev.event_id in resolved_event_ids:
+                    continue
+                other_has_exp = other_ev.has_expected_output or (other_ev.expected_output is not None)
+                if not other_has_exp:
+                    o_kw = {k: v for k, v in (other_ev.input_kwargs or {}).items() if k in allowed_new_kw}
+                    if is_repo_skill and other_ev.input_args and isinstance(other_ev.input_args[0], dict):
+                        or_res = SubprocessSandbox.run_repo(
+                            code=healed_rec.source_code, fn_name=healed_rec.name,
+                            files=other_ev.input_args[0], kwargs=o_kw, timeout_s=self.guard.timeout_s,
+                        )
+                    else:
+                        or_res = SubprocessSandbox.run(
+                            code=healed_rec.source_code, fn_name=healed_rec.name,
+                            args=tuple(other_ev.input_args), kwargs=o_kw, timeout_s=self.guard.timeout_s,
+                        )
+                    if or_res.ok:
+                        ids_to_resolve.append(other_ev.event_id)
+                        resolved_event_ids.add(other_ev.event_id)
+            if ids_to_resolve:
+                self.store.resolve_drift_events_by_ids(ids_to_resolve, status="resolved")
+            remaining_queue = [
+                r for r in remaining_queue
+                if not (r.skill_name == old_skill.name and (r.event_id is None or r.event_id in resolved_event_ids))
+            ]
             healed_set.add(healed_rec.name)
             diff.healed.append(healed_rec.name)
 
@@ -654,7 +721,12 @@ class SelfHealingSleep:
                 dep_records.append(drec)
                 if dname in healed_set or drec.version != st_meta.get("version"):
                     dep_changed = True
-            if not all_deps_active or not dep_changed:
+            if not all_deps_active:
+                if comp.status == "active":
+                    self.store.set_status(comp.name, "quarantined")
+                    self.guard._cascade_quarantine_dependents(comp.name, day=day, reason="dependency_inactive")
+                continue
+            if not dep_changed:
                 continue
 
             comp_pending = [ev for ev in remaining_queue if ev.skill_name == comp.name]
@@ -725,8 +797,22 @@ class SelfHealingSleep:
                 self.guard._cascade_quarantine_dependents(comp.name, day=day, reason="parent_composite_probe_failed")
                 continue
 
-            self.store.upsert(healed_comp)
-            self.store.resolve_skill_pending_drift_events(comp.name, status="resolved")
+            exp_deps = {drec.name: drec.version for drec in dep_records}
+            ok_c_prom, _ = self.store.promote_skill_version(
+                healed_comp,
+                expected_old_version=comp.version,
+                forbid_if_quarantined=False,
+                expected_active_deps=exp_deps,
+            )
+            if not ok_c_prom:
+                self.store.set_status(comp.name, "quarantined")
+                self.guard._cascade_quarantine_dependents(
+                    comp.name, day=day, reason="dependency_changed_concurrently"
+                )
+                continue
+            comp_ev_ids = [ev.event_id for ev in comp_pending if ev.event_id is not None]
+            if comp_ev_ids:
+                self.store.resolve_drift_events_by_ids(comp_ev_ids, status="resolved")
             remaining_queue = [r for r in remaining_queue if r.skill_name != comp.name]
             healed_set.add(healed_comp.name)
             diff.healed.append(healed_comp.name)

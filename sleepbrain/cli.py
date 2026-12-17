@@ -303,6 +303,70 @@ def cmd_bench():
         finally:
             sb13.close()
 
+    # Domain 9: v1.5 DreamWatchDaemon + Zero-Trust Skill Pack + Multi-Framework Tool Dispatch
+    with tempfile.TemporaryDirectory() as v15_ws_src, tempfile.TemporaryDirectory() as v15_ws_dst:
+        from sleepbrain.watch import DreamWatchDaemon
+        sb_src = SleepBrainEngine(workspace_dir=v15_ws_src)
+        try:
+            sb_src.record_trace(
+                "Trim whitespace and lowercase text in 'tag'",
+                "def solve(rows):\n    return [{**r, 'tag': str(r['tag']).strip().lower()} for r in rows]\n",
+                [{"id": 1, "tag": " OPS "}],
+                [{"id": 1, "tag": "ops"}],
+                skill_name="v15_clean_tag",
+                output_contract=[{"type": "forbid_regex", "field": "$target", "pattern": r"[A-Z]|\s"}],
+            )
+            daemon = DreamWatchDaemon(workspace_dir=v15_ws_src, interval_s=0.05)
+            try:
+                w_cycle = daemon.run_cycle()
+            finally:
+                daemon.close()
+
+            pack_file = f"{v15_ws_dst}/portable.sbpack.json"
+            exp_res = sb_src.export_pack(
+                output_path=pack_file,
+                pack_name="bench_pack",
+                pack_version="1.0.0",
+                signing_key="bench-secret",
+            )
+        finally:
+            sb_src.close()
+
+        sb_dst = SleepBrainEngine(workspace_dir=v15_ws_dst)
+        try:
+            imp_res = sb_dst.import_pack(
+                pack_file,
+                verify_key="bench-secret",
+                require_signature=True,
+                on_conflict="fail",
+                day=1,
+            )
+            oai_res = sb_dst.dispatch_tool_call(
+                "v15_clean_tag",
+                '{"rows": [{"id": 2, "label": " PROD "}], "field": "label"}',
+                framework="openai",
+                day=2,
+            )
+            ant_res = sb_dst.dispatch_tool_call(
+                "v15_clean_tag",
+                {"rows": [{"id": 3, "dept": " ENG "}], "field": "dept"},
+                framework="anthropic",
+                day=2,
+            )
+            lc_tools = sb_dst.to_framework_tools("langchain")
+            lc_res = lc_tools[0]["func"](rows=[{"id": 4, "team": " SEC "}], field="team")
+            v15_ok = bool(
+                w_cycle.get("ran_sleep")
+                and "v15_clean_tag" in imp_res.get("imported", [])
+                and exp_res.get("signed")
+                and oai_res["ok"] and oai_res["value"] == [{"id": 2, "label": "prod"}]
+                and ant_res["ok"] and ant_res["value"] == [{"id": 3, "dept": "eng"}]
+                and lc_res["ok"] and lc_res["value"] == [{"id": 4, "team": "sec"}]
+            )
+            v15_ms = round(max(oai_res["elapsed_ms"], ant_res["elapsed_ms"], lc_res["elapsed_ms"]), 1)
+        finally:
+            sb_dst.close()
+
     for row in (r_data, r_ops, r_repo):
         print(
             f"{row['name']:26s} | Raw/Notes: {row['raw_pct']:5.1f}% -> "
@@ -336,6 +400,11 @@ def cmd_bench():
         f"Cascade->v2 ReFuse: {v13_ok} | "
         f"Composite Route: {v13_rtt_ms}ms"
     )
+    print(
+        f"{'Watch, Packs & Frameworks':26s} | Signed Zero-Trust | "
+        f"Watch+Pack+3FW Pass: {v15_ok} | "
+        f"Max Dispatch: {v15_ms}ms"
+    )
     print("=" * 78)
     print(f"Verified on-disk Python compilation: {py_ok} | Completed in {time.time() - t0:.2f}s")
 
@@ -363,6 +432,99 @@ def cmd_sleep(
             min_chain_occurrences=min_chain_occurrences,
         )
         print(diff.plain_english())
+    finally:
+        sb.close()
+
+
+def cmd_watch(
+    workspace: str,
+    interval: float = 1.0,
+    debounce: float = 0.0,
+    once: bool = False,
+    max_cycles: int | None = None,
+    expiry_days: int = 3,
+    min_uses: int = 2,
+    min_chain_occurrences: int = 2,
+    prune_interval: int = 30,
+    status_only: bool = False,
+):
+    import json
+    from sleepbrain.watch import DreamWatchDaemon, get_watch_status
+
+    if status_only:
+        print(json.dumps(get_watch_status(workspace), indent=2))
+        return
+
+    daemon = DreamWatchDaemon(
+        workspace_dir=workspace,
+        interval_s=interval,
+        debounce_s=debounce,
+        expiry_days=expiry_days,
+        min_uses=min_uses,
+        min_chain_occurrences=min_chain_occurrences,
+        prune_interval_cycles=prune_interval,
+    )
+    if once:
+        try:
+            res = daemon.run_cycle()
+            print(json.dumps(res, indent=2))
+        finally:
+            daemon.close()
+    else:
+        res = daemon.run_forever(max_cycles=max_cycles)
+        print(json.dumps(res, indent=2))
+
+
+def cmd_pack(
+    output_path: str,
+    workspace: str = ".sleepbrain",
+    skills: str | None = None,
+    pack_name: str = "sleepbrain_pack",
+    pack_version: str = "1.0.0",
+    sign_key: str | None = None,
+    with_skill_md: bool = False,
+):
+    import json
+    from sleepbrain.sdk import SleepBrainEngine
+
+    sb = SleepBrainEngine(workspace_dir=workspace)
+    try:
+        skill_list = [s.strip() for s in skills.split(",") if s.strip()] if skills else None
+        res = sb.export_pack(
+            output_path=output_path,
+            skill_names=skill_list,
+            pack_name=pack_name,
+            pack_version=pack_version,
+            signing_key=sign_key,
+            include_skill_md=with_skill_md,
+        )
+        summary = {k: v for k, v in res.items() if k != "pack"}
+        print(json.dumps(summary, indent=2))
+    finally:
+        sb.close()
+
+
+def cmd_import(
+    pack_path: str,
+    workspace: str = ".sleepbrain",
+    on_conflict: str = "skip",
+    verify_key: str | None = None,
+    require_signature: bool = False,
+    allow_repo_skills: bool = False,
+):
+    import json
+    from sleepbrain.sdk import SleepBrainEngine
+
+    sb = SleepBrainEngine(workspace_dir=workspace)
+    try:
+        res = sb.import_pack(
+            pack_path,
+            on_conflict=on_conflict,
+            verify_key=verify_key,
+            require_signature=require_signature,
+            allow_repo_skills=allow_repo_skills,
+        )
+        print(json.dumps(res, indent=2))
     finally:
         sb.close()
 
@@ -438,7 +600,7 @@ def cmd_replay(
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="sleepbrain", description="SleepBrain v1.4 — Local Self-Healing Auto-Automation Compiler & Cost-Router")
+    parser = argparse.ArgumentParser(prog="sleepbrain", description="SleepBrain v1.5 — Local Self-Healing Auto-Automation Compiler & Cost-Router")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("bench", help="Run the cross-domain Code-Compiling Sleep benchmark suite")
     p_mcp = sub.add_parser("mcp", help="Start the zero-dependency local MCP server on stdio")
@@ -449,6 +611,32 @@ def main(argv=None):
     p_sl.add_argument("--expiry-days", type=int, default=3, help="Prune unused skills older than N days")
     p_sl.add_argument("--min-uses", type=int, default=2, help="Minimum uses to keep a skill from pruning")
     p_sl.add_argument("--min-chain-occurrences", type=int, default=2, help="Minimum repeated chain traces to fuse into a composite skill")
+    p_wa = sub.add_parser("watch", help="Run the interrupt-safe background Dream Watch consolidation daemon")
+    p_wa.add_argument("--workspace", default=".sleepbrain", help="Workspace directory for SQLite skill store")
+    p_wa.add_argument("--interval", type=float, default=1.0, help="Polling interval in seconds (>= 0.01)")
+    p_wa.add_argument("--debounce", type=float, default=0.0, help="Optional debounce delay in seconds")
+    p_wa.add_argument("--once", action="store_true", help="Run a single non-blocking watch cycle and exit")
+    p_wa.add_argument("--max-cycles", type=int, default=None, help="Optional max polling cycles before exit")
+    p_wa.add_argument("--expiry-days", type=int, default=3, help="Prune unused skills older than N days")
+    p_wa.add_argument("--min-uses", type=int, default=2, help="Minimum uses to keep a skill from pruning")
+    p_wa.add_argument("--min-chain-occurrences", type=int, default=2, help="Minimum repeated chains to fuse")
+    p_wa.add_argument("--prune-interval", type=int, default=30, help="Run prune every N watch cycles (0 disables)")
+    p_wa.add_argument("--status", action="store_true", help="Print live watch daemon heartbeat and queue counts")
+    p_pk = sub.add_parser("pack", help="Export verified active skills into a deterministic signed Skill Pack")
+    p_pk.add_argument("output_path", help="Destination path for *.sbpack.json")
+    p_pk.add_argument("--workspace", default=".sleepbrain", help="Workspace directory for SQLite skill store")
+    p_pk.add_argument("--skills", default=None, help="Optional comma-separated skill names (includes transitive deps)")
+    p_pk.add_argument("--name", default="sleepbrain_pack", help="Pack identifier")
+    p_pk.add_argument("--pack-version", default="1.0.0", help="Pack version string")
+    p_pk.add_argument("--sign-key", default=None, help="Optional HMAC-SHA256 signing secret")
+    p_pk.add_argument("--with-skill-md", action="store_true", help="Also emit SEP-2640 SKILL.md companion file")
+    p_im = sub.add_parser("import", help="Zero-trust import of a Skill Pack with sandbox & counterfactual verification")
+    p_im.add_argument("pack_path", help="Path to *.sbpack.json")
+    p_im.add_argument("--workspace", default=".sleepbrain", help="Workspace directory for SQLite skill store")
+    p_im.add_argument("--on-conflict", choices=["skip", "upgrade", "overwrite", "fail"], default="skip", help="Conflict resolution mode")
+    p_im.add_argument("--verify-key", default=None, help="Optional HMAC-SHA256 verification key")
+    p_im.add_argument("--require-signature", action="store_true", help="Fail unless HMAC signature is valid")
+    p_im.add_argument("--allow-repo-skills", action="store_true", help="Allow repo-AST skills from pack")
     p_sk = sub.add_parser("skills", help="List all Sleep-compiled skills in the local store")
     p_sk.add_argument("--workspace", default=".sleepbrain", help="Workspace directory for SQLite skill store")
     p_demo = sub.add_parser("demo", help="Run the 6-act self-healing skill compiler terminal showdown")
@@ -476,6 +664,38 @@ def main(argv=None):
             expiry_days=args.expiry_days,
             min_uses=args.min_uses,
             min_chain_occurrences=args.min_chain_occurrences,
+        )
+    elif args.command == "watch":
+        cmd_watch(
+            args.workspace,
+            interval=args.interval,
+            debounce=args.debounce,
+            once=args.once,
+            max_cycles=args.max_cycles,
+            expiry_days=args.expiry_days,
+            min_uses=args.min_uses,
+            min_chain_occurrences=args.min_chain_occurrences,
+            prune_interval=args.prune_interval,
+            status_only=args.status,
+        )
+    elif args.command == "pack":
+        cmd_pack(
+            args.output_path,
+            workspace=args.workspace,
+            skills=args.skills,
+            pack_name=args.name,
+            pack_version=args.pack_version,
+            sign_key=args.sign_key,
+            with_skill_md=args.with_skill_md,
+        )
+    elif args.command == "import":
+        cmd_import(
+            args.pack_path,
+            workspace=args.workspace,
+            on_conflict=args.on_conflict,
+            verify_key=args.verify_key,
+            require_signature=args.require_signature,
+            allow_repo_skills=args.allow_repo_skills,
         )
     elif args.command == "skills":
         cmd_skills(args.workspace)

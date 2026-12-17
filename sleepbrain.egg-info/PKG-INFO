@@ -11,9 +11,9 @@ Provides-Extra: minigrid
 Requires-Dist: minigrid; extra == "minigrid"
 Requires-Dist: gymnasium; extra == "minigrid"
 
-# SleepBrain v1.3.0 — Local Self-Healing Auto-Automation Compiler for AI Agents
+# SleepBrain v1.4.0 — Local Self-Healing Auto-Automation Compiler for AI Agents
 
-**Turn repetitive AI agent workflows into verified, `<100ms` local Python tools overnight — with automatic drift quarantine and self-healing when formats or APIs change.**
+**Turn repetitive AI agent workflows into verified, `<100ms` local Python tools overnight — with automatic drift quarantine, composite fusion, and self-healing when formats or APIs change.**
 
 Most persistent agents in late 2026 "dream" by rewriting **written English notes** — which bloats prompts and silently breaks when schemas or codebases change. **SleepBrain** compiles proven workflows and repository bug fixes into **AST-verified, subprocess-sandboxed Python tools** exposed via a **5-line Python SDK** or a **zero-dependency local MCP server (`sleepbrain mcp`)**.
 
@@ -23,8 +23,8 @@ Most persistent agents in late 2026 "dream" by rewriting **written English notes
 ```bash
 pip install -e .
 sleepbrain demo          # ~1.5s 6-act self-healing showdown (no model download needed)
-sleepbrain demo --live   # ~15s live local Qwen2.5-1.5B showdown
-sleepbrain bench         # ~27s 8-domain reproducible benchmark incl. MCP self-heal & Composite Chain Router
+sleepbrain demo --live   # ~15–35s live local Qwen2.5-1.5B showdown
+sleepbrain bench         # ~32s 8-domain reproducible benchmark incl. MCP self-heal & Composite Chain Router
 sleepbrain mcp           # Start zero-dep JSON-RPC 2.0 MCP server on stdio
 sleepbrain sleep         # Run overnight Sleep compilation, healing & pruning on .sleepbrain
 sleepbrain replay        # Inspect curated real open-source GitHub bug specs
@@ -129,12 +129,12 @@ claude mcp add sleepbrain -- sleepbrain mcp --workspace .sleepbrain
 
 ## Full Reproducibility
 ```bash
-python3 -m unittest discover -s tests -v                          # 53/53 unit, sandbox, Red-Team, MCP & pytest tests
-sleepbrain bench                                                 # 8-domain deterministic benchmark suite (~27s)
+python3 -m unittest discover -s tests -v                          # 61/61 unit, sandbox, Red-Team Gauntlet, MCP & pytest tests
+sleepbrain bench                                                 # 8-domain deterministic benchmark suite (~32s)
 sleepbrain demo --live                                           # 6-act live local Qwen2.5-1.5B showdown
+PYTHONPATH=. python3 benchmarks/build_v14_report.py              # Rebuilds sleepbrain_v14_proof.html & sleepbrain_v10_proof.html
 PYTHONPATH=. python3 benchmarks/run_v13_composite_router.py      # Live Qwen2.5-1.5B 4-baseline composite & cost-router proof
 PYTHONPATH=. python3 benchmarks/run_v12_mcp_self_heal.py         # Live Qwen2.5-1.5B 6-process OS stdio MCP self-heal proof
 PYTHONPATH=. python3 benchmarks/run_v11_surgical_and_github.py   # Live Qwen2.5-1.5B v1.1 surgical & OSS replay
 PYTHONPATH=. python3 benchmarks/run_v10_proof.py                 # Full 4-baseline live sequential proof (~7 min on 2-core CPU)
-python3 benchmarks/build_v10_report.py                           # Rebuilds offline sleepbrain_v10_proof.html
 ```

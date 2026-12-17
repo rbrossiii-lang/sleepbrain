@@ -23,6 +23,7 @@ from sleepbrain.skill_store import (
     SkillRecord,
     SkillRetriever,
     SkillStore,
+    WorkspaceSleepLock,
     validate_skill_name,
 )
 
@@ -216,9 +217,13 @@ class SleepBrainEngine:
         expiry_days: int = 3,
         min_uses: int = 2,
         min_chain_occurrences: int = 2,
+        lock_timeout_s: float = 30.0,
+        monotonic_day: bool = False,
+        skip_prune: bool = False,
+        on_lock_acquired: Optional[Callable[[], None]] = None,
     ) -> MorningDiff:
         """
-        Run offline Sleep Consolidation:
+        Run offline Sleep Consolidation (cross-process lock-safe):
           1. Compiles & counterfactual-verifies all pending Wake traces.
           2. Self-heals quarantined skills & re-fuses dependent composites (0 regressions).
           3. Detects recurring multi-tool chains & fuses them into Depth-2+ composites.
@@ -229,136 +234,167 @@ class SleepBrainEngine:
         expiry_days = _validate_sdk_int(expiry_days, "expiry_days", min_val=0)
         min_uses = _validate_sdk_int(min_uses, "min_uses", min_val=1)
         min_chain_occurrences = _validate_sdk_int(min_chain_occurrences, "min_chain_occurrences", min_val=1)
-        self.store.set_current_day(day)
-        db_pending = self.store.list_pending_traces(status="pending")
-        traces_to_compile: List[PendingTrace] = [
-            PendingTrace(
-                task_description=r.task_description,
-                wake_code=r.wake_code,
-                sample_input=r.sample_input,
-                golden_output=r.golden_output,
-                skill_name=r.skill_name,
-                output_contract=r.output_contract,
-                trace_id=r.trace_id,
-            )
-            for r in db_pending
-        ]
-        for tr in self.pending_traces:
-            if tr.trace_id is None:
-                traces_to_compile.append(tr)
 
-        compiled_names: List[str] = []
-        failed_msgs: List[str] = []
-        for tr in traces_to_compile:
-            rec, status = self.synthesizer.synthesize(
-                task_description=tr.task_description,
-                wake_code=tr.wake_code,
-                sample_input=tr.sample_input,
-                golden_output=tr.golden_output,
-                skill_name=tr.skill_name,
-                day=day,
-                output_contract=tr.output_contract,
-            )
-            if rec is not None:
-                compiled_names.append(rec.name)
-                if tr.trace_id is not None:
-                    self.store.mark_trace_status(tr.trace_id, "compiled")
-            else:
-                failed_msgs.append(f"{tr.skill_name or tr.task_description[:40]}: {status}")
-                if tr.trace_id is not None:
-                    self.store.mark_trace_status(tr.trace_id, "failed")
-        self.pending_traces.clear()
+        with WorkspaceSleepLock(self.workspace_dir, lock_name=".sleep.lock", timeout_s=lock_timeout_s):
+            if on_lock_acquired is not None:
+                on_lock_acquired()
+            self.store.recover_orphaned_claims()
+            self.store.set_current_day(day, monotonic=monotonic_day)
+            eff_day = self.store.get_current_day(default=day) if monotonic_day else day
 
-        diff = self.healer.run_sleep(
-            day=day,
-            expiry_days=expiry_days,
-            min_uses=min_uses,
-            skip_prune=True,
-        )
+            claimed_traces = self.store.claim_pending_traces(limit=500)
+            traces_to_compile: List[PendingTrace] = [
+                PendingTrace(
+                    task_description=r.task_description,
+                    wake_code=r.wake_code,
+                    sample_input=r.sample_input,
+                    golden_output=r.golden_output,
+                    skill_name=r.skill_name,
+                    output_contract=r.output_contract,
+                    trace_id=r.trace_id,
+                )
+                for r in claimed_traces
+            ]
+            for tr in self.pending_traces:
+                if tr.trace_id is None:
+                    traces_to_compile.append(tr)
+            self.pending_traces.clear()
 
-        # Stage 3: Detect recurring multi-tool pipelines and fuse into Depth-2+ composite skills
-        pending_chains = self.store.list_chain_traces(status="pending")
-        grouped = self.composer.detect_recurring_chains(
-            pending_chains, min_occurrences=min_chain_occurrences
-        )
-        fused_names: List[str] = []
-        existing_composites = [
-            s for s in self.store.list_skills(status=None) if s.depth >= 2 and s.composite_steps
-        ]
-        for chain_key, grp in grouped.items():
-            # Reuse existing composite with identical skill sequence if active (avoid duplicates)
-            matching_comp = next(
-                (
-                    s for s in existing_composites
-                    if tuple(st.get("skill") for st in s.composite_steps if isinstance(st, dict)) == chain_key
-                ),
-                None,
-            )
-            if matching_comp is not None and matching_comp.status == "quarantined":
-                continue
-            target_comp_name = matching_comp.name if matching_comp is not None else None
-            valid_grp = list(grp)
-            comp_rec, comp_status = self.composer.fuse_traces(
-                valid_grp,
-                day=day,
-                composite_name=target_comp_name,
-                persist=True,
-            )
-            if comp_rec is None and len(valid_grp) > 1:
-                # Filter out individual poisoned/mismatched traces so healthy repeats still fuse
-                cleaned_grp = []
-                bad_traces = []
-                for ch in valid_grp:
-                    chk_rec, _ = self.composer.fuse_traces(
-                        [ch], day=day, composite_name=target_comp_name, persist=False
+            compiled_names: List[str] = []
+            failed_msgs: List[str] = []
+            for tr in traces_to_compile:
+                try:
+                    rec, status = self.synthesizer.synthesize(
+                        task_description=tr.task_description,
+                        wake_code=tr.wake_code,
+                        sample_input=tr.sample_input,
+                        golden_output=tr.golden_output,
+                        skill_name=tr.skill_name,
+                        day=eff_day,
+                        output_contract=tr.output_contract,
                     )
-                    if chk_rec is not None:
-                        cleaned_grp.append(ch)
+                    if rec is not None:
+                        compiled_names.append(rec.name)
+                        if tr.trace_id is not None:
+                            self.store.mark_trace_status(tr.trace_id, "compiled")
                     else:
-                        bad_traces.append(ch)
-                for bch in bad_traces:
-                    if bch.chain_id is not None:
-                        self.store.mark_chain_status(bch.chain_id, "failed")
-                eff_min = max(1, int(min_chain_occurrences))
-                if len(cleaned_grp) >= eff_min:
-                    comp_rec, comp_status = self.composer.fuse_traces(
-                        cleaned_grp,
-                        day=day,
-                        composite_name=target_comp_name,
-                        persist=True,
-                    )
-                    valid_grp = cleaned_grp
-                else:
+                        failed_msgs.append(f"{tr.skill_name or tr.task_description[:40]}: {status}")
+                        if tr.trace_id is not None:
+                            self.store.mark_trace_status(tr.trace_id, "failed")
+                except Exception as exc:
+                    failed_msgs.append(f"{tr.skill_name or tr.task_description[:40]}: {type(exc).__name__}: {exc}")
+                    if tr.trace_id is not None:
+                        self.store.mark_trace_status(tr.trace_id, "failed")
+
+            diff = self.healer.run_sleep(
+                day=eff_day,
+                expiry_days=expiry_days,
+                min_uses=min_uses,
+                skip_prune=True,
+                monotonic_day=monotonic_day,
+            )
+
+            # Stage 3: Atomically claim chains, fuse >= min_chain_occurrences, and release < threshold back to pending
+            claimed_chains = self.store.claim_chain_traces(limit=500)
+            all_grouped = self.composer.detect_recurring_chains(claimed_chains, min_occurrences=1)
+            eff_min = max(1, int(min_chain_occurrences))
+            fused_names: List[str] = []
+            existing_composites = [
+                s for s in self.store.list_skills(status=None) if s.depth >= 2 and s.composite_steps
+            ]
+            for chain_key, grp in all_grouped.items():
+                if len(grp) < eff_min:
+                    for ch in grp:
+                        if ch.chain_id is not None:
+                            self.store.mark_chain_status(ch.chain_id, "pending")
+                    continue
+
+                matching_comp = next(
+                    (
+                        s for s in existing_composites
+                        if tuple(st.get("skill") for st in s.composite_steps if isinstance(st, dict)) == chain_key
+                    ),
+                    None,
+                )
+                if matching_comp is not None and matching_comp.status == "quarantined":
+                    for ch in grp:
+                        if ch.chain_id is not None:
+                            self.store.mark_chain_status(ch.chain_id, "pending")
+                    continue
+
+                target_comp_name = matching_comp.name if matching_comp is not None else None
+                valid_grp = list(grp)
+                comp_rec, comp_status = self.composer.fuse_traces(
+                    valid_grp,
+                    day=eff_day,
+                    composite_name=target_comp_name,
+                    persist=True,
+                )
+                had_chain_failure = False
+                if comp_rec is None and len(valid_grp) > 1:
+                    cleaned_grp = []
+                    bad_traces = []
+                    for ch in valid_grp:
+                        chk_rec, _ = self.composer.fuse_traces(
+                            [ch], day=eff_day, composite_name=target_comp_name, persist=False
+                        )
+                        if chk_rec is not None:
+                            cleaned_grp.append(ch)
+                        else:
+                            bad_traces.append(ch)
+                    for bch in bad_traces:
+                        if bch.chain_id is not None:
+                            self.store.mark_chain_status(bch.chain_id, "failed")
+                    if bad_traces:
+                        had_chain_failure = True
+                    if len(cleaned_grp) >= eff_min:
+                        comp_rec, comp_status = self.composer.fuse_traces(
+                            cleaned_grp,
+                            day=eff_day,
+                            composite_name=target_comp_name,
+                            persist=True,
+                        )
+                        valid_grp = cleaned_grp
+                        if comp_rec is None:
+                            had_chain_failure = True
+                    else:
+                        for cch in cleaned_grp:
+                            if cch.chain_id is not None:
+                                self.store.mark_chain_status(cch.chain_id, "pending")
+                        valid_grp = []
+                        had_chain_failure = True
+                elif comp_rec is None:
+                    had_chain_failure = bool(valid_grp)
+                    for ch in valid_grp:
+                        if ch.chain_id is not None:
+                            self.store.mark_chain_status(ch.chain_id, "failed")
                     valid_grp = []
-            elif comp_rec is None:
-                for ch in valid_grp:
-                    if ch.chain_id is not None:
-                        self.store.mark_chain_status(ch.chain_id, "failed")
-                valid_grp = []
 
-            if comp_rec is not None:
-                if comp_rec.name not in fused_names:
-                    fused_names.append(comp_rec.name)
-                for ch in valid_grp:
-                    if ch.chain_id is not None:
-                        self.store.mark_chain_status(ch.chain_id, "fused")
-            else:
-                failed_msgs.append(f"chain({'->'.join(chain_key)}): {comp_status}")
+                if comp_rec is not None:
+                    if comp_rec.name not in fused_names:
+                        fused_names.append(comp_rec.name)
+                    for ch in valid_grp:
+                        if ch.chain_id is not None:
+                            self.store.mark_chain_status(ch.chain_id, "fused")
+                elif had_chain_failure:
+                    failed_msgs.append(f"chain({'->'.join(chain_key)}): {comp_status}")
 
-        diff.compiled = compiled_names
-        diff.fused = fused_names
-        diff.failed_traces = failed_msgs
-        diff.pruned = self.store.prune_stale(
-            current_day=day, expiry_days=expiry_days, min_uses=min_uses
-        )
-        all_skills = self.store.list_skills(status=None)
-        diff.active_skills = len([s for s in all_skills if s.status == "active"])
-        diff.total_tokens_saved = sum(s.tokens_saved for s in all_skills)
-        diff.total_ms_saved = round(sum(s.ms_saved for s in all_skills), 1)
-        self.store.save_morning_diff(day, diff.to_dict())
-        self.store.export_python_module(self.export_py_path, status="active")
-        self.last_diff = diff
-        return diff
+            diff.compiled = compiled_names
+            diff.fused = fused_names
+            diff.failed_traces = failed_msgs
+            if not skip_prune:
+                diff.pruned = self.store.prune_stale(
+                    current_day=eff_day, expiry_days=expiry_days, min_uses=min_uses
+                )
+            snap = self.store.read_mcp_snapshot()
+            all_skills = snap["skills"]
+            diff.active_skills = len([s for s in all_skills if s.status == "active"])
+            diff.total_tokens_saved = sum(s.tokens_saved for s in all_skills)
+            diff.total_ms_saved = round(sum(s.ms_saved for s in all_skills), 1)
+            self.store.save_morning_diff(eff_day, diff.to_dict())
+            self.store.export_python_module(self.export_py_path, status="active")
+            self.last_diff = diff
+            return diff
 
     def retrieve(
         self,
@@ -492,63 +528,133 @@ class SleepBrainEngine:
     def _lifted_param_properties(sk: SkillRecord) -> Dict[str, Any]:
         defaults = extract_default_kwargs(sk.source_code, sk.name)
         props: Dict[str, Any] = {}
+        reserved = {"rows", "files", "kwargs", "day", "contract"}
         try:
             tree = ast.parse(sk.source_code)
             fn = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == sk.name), None)
             if fn:
-                for a in list(fn.args.args[1:]) + list(fn.args.kwonlyargs):
+                for a in list(fn.args.posonlyargs) + list(fn.args.args[1:]) + list(fn.args.kwonlyargs):
+                    if a.arg in reserved:
+                        continue
                     dval = defaults.get(a.arg)
                     desc = f"Optional lifted parameter `{a.arg}` (default={dval!r})."
-                    props[a.arg] = {"type": "string", "description": desc} if isinstance(dval, str) else {"description": desc}
+                    if isinstance(dval, bool):
+                        props[a.arg] = {"type": "boolean", "description": desc}
+                    elif isinstance(dval, int):
+                        props[a.arg] = {"type": "integer", "description": desc}
+                    elif isinstance(dval, float):
+                        props[a.arg] = {"type": "number", "description": desc}
+                    elif isinstance(dval, str):
+                        props[a.arg] = {"type": "string", "description": desc}
+                    elif isinstance(dval, list):
+                        props[a.arg] = {"type": "array", "description": desc}
+                    elif isinstance(dval, dict):
+                        props[a.arg] = {"type": "object", "description": desc}
+                    else:
+                        props[a.arg] = {"type": "string", "description": desc}
         except SyntaxError:
             pass
         return props
 
     def export_tool_schemas(self, fmt: str = "mcp") -> List[Dict[str, Any]]:
-        """Export all active compiled skills as OpenAI, Anthropic, or MCP tool schemas."""
-        schemas = []
-        for sk in self.store.list_skills(status="active"):
-            lifted_props = self._lifted_param_properties(sk)
-            if sk.is_repo:
-                props: Dict[str, Any] = {
-                    "files": {"type": "object", "description": "Dict mapping relative file paths to source strings."},
-                    **lifted_props,
-                    "kwargs": {"type": "object", "description": f"Optional keyword parameters matching `{sk.signature}`."},
-                    "day": {"type": "integer", "description": "Optional logical day counter."},
-                    "contract": {"type": "array", "description": "Optional declarative JSON postcondition rules."},
-                }
-                input_schema = {"type": "object", "properties": props, "required": ["files"]}
-            else:
-                props = {
-                    "rows": {"type": ["array", "object"], "description": "List of input row dicts (or a single dict)."},
-                    **lifted_props,
-                    "kwargs": {"type": "object", "description": f"Optional keyword parameters matching `{sk.signature}`."},
-                    "day": {"type": "integer", "description": "Optional logical day counter."},
-                    "contract": {"type": "array", "description": "Optional declarative JSON postcondition rules."},
-                }
-                input_schema = {"type": "object", "properties": props, "required": ["rows"]}
+        """Export all active compiled skills as OpenAI, Anthropic, LangChain, or MCP tool schemas."""
+        return self.to_framework_tools(framework=fmt)
 
-            badge = f"v{sk.version} Composite d{sk.depth}" if sk.depth >= 2 else f"v{sk.version}"
-            desc_str = f"[SleepBrain {badge}] {sk.docstring} | Signature: {sk.signature}"
-            if fmt == "openai":
-                schemas.append({
-                    "type": "function",
-                    "function": {
-                        "name": sk.name,
-                        "description": desc_str,
-                        "parameters": input_schema,
-                    },
-                })
-            elif fmt == "anthropic":
-                schemas.append({
-                    "name": sk.name,
-                    "description": desc_str,
-                    "input_schema": input_schema,
-                })
-            else:  # mcp
-                schemas.append({
-                    "name": f"skill:{sk.name}",
-                    "description": desc_str,
-                    "inputSchema": input_schema,
-                })
-        return schemas
+    def to_framework_tools(self, framework: str = "openai") -> List[Dict[str, Any]]:
+        """Export active skills via FrameworkToolBridge (`openai | anthropic | langchain | mcp`)."""
+        from sleepbrain.frameworks import FrameworkToolBridge
+        return FrameworkToolBridge(self).export_tools(framework=framework)
+
+    def dispatch_tool_call(
+        self,
+        tool_name: str,
+        arguments: Any,
+        framework: str = "openai",
+        day: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Dispatch a tool invocation payload from OpenAI, Anthropic, LangChain, or MCP through DriftGuard."""
+        from sleepbrain.frameworks import FrameworkToolBridge
+        return FrameworkToolBridge(self).dispatch_call(
+            tool_name=tool_name, arguments=arguments, framework=framework, day=day
+        )
+
+    def export_pack(
+        self,
+        output_path: Optional[str] = None,
+        skill_names: Optional[List[str]] = None,
+        pack_name: str = "sleepbrain_pack",
+        pack_version: str = "1.0.0",
+        signing_key: Optional[str] = None,
+        include_skill_md: bool = False,
+    ) -> Dict[str, Any]:
+        """Export verified active skills + transitive dependencies into a canonical Skill Pack."""
+        from sleepbrain.pack import export_skill_pack
+        return export_skill_pack(
+            self,
+            output_path=output_path,
+            skill_names=skill_names,
+            pack_name=pack_name,
+            pack_version=pack_version,
+            signing_key=signing_key,
+            include_skill_md=include_skill_md,
+        )
+
+    def import_pack(
+        self,
+        pack_source: str,
+        on_conflict: str = "skip",
+        verify_key: Optional[str] = None,
+        require_signature: bool = False,
+        allow_repo_skills: bool = False,
+        day: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Zero-trust import of a Skill Pack with AST, sandbox, counterfactual, and contract re-verification."""
+        from sleepbrain.pack import import_skill_pack
+        return import_skill_pack(
+            self,
+            pack_source=pack_source,
+            on_conflict=on_conflict,
+            verify_key=verify_key,
+            require_signature=require_signature,
+            allow_repo_skills=allow_repo_skills,
+            day=day,
+        )
+
+    def create_watch_daemon(
+        self,
+        interval_s: float = 1.0,
+        expiry_days: int = 3,
+        min_uses: int = 2,
+        min_chain_occurrences: int = 2,
+        prune_interval_cycles: int = 30,
+    ):
+        """Construct an interrupt-safe background DreamWatchDaemon for this workspace."""
+        from sleepbrain.watch import DreamWatchDaemon
+        return DreamWatchDaemon(
+            workspace_dir=self.workspace_dir,
+            interval_s=interval_s,
+            expiry_days=expiry_days,
+            min_uses=min_uses,
+            min_chain_occurrences=min_chain_occurrences,
+            prune_interval_cycles=prune_interval_cycles,
+            llm_fn=self.synthesizer.llm_fn,
+            timeout_s=self.guard.timeout_s,
+        )
+
+    def watch_once(
+        self,
+        expiry_days: int = 3,
+        min_uses: int = 2,
+        min_chain_occurrences: int = 2,
+        force_prune: bool = False,
+    ) -> Dict[str, Any]:
+        """Execute one non-blocking DreamWatchDaemon consolidation pass."""
+        daemon = self.create_watch_daemon(
+            expiry_days=expiry_days,
+            min_uses=min_uses,
+            min_chain_occurrences=min_chain_occurrences,
+        )
+        try:
+            return daemon.run_cycle(force_prune=force_prune)
+        finally:
+            daemon.close()

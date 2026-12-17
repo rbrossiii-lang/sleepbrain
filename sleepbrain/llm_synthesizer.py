@@ -152,7 +152,7 @@ def _rename_row_keys(rows: Any, rename_map: Dict[str, str]) -> Any:
 
 
 def _is_pure_single_function_module(code: str, fn_name: str, expected_arg_names: Optional[List[str]] = None) -> Tuple[bool, str]:
-    """Ensure module contains ONLY safe imports/docstrings and a single top-level FunctionDef."""
+    """Ensure module contains ONLY safe imports/docstrings and a single pure top-level FunctionDef."""
     try:
         tree = ast.parse(code)
     except SyntaxError as e:
@@ -169,8 +169,24 @@ def _is_pure_single_function_module(code: str, fn_name: str, expected_arg_names:
         return False, f"Forbidden top-level statement `{type(stmt).__name__}` in skill code"
     if len(fn_defs) != 1 or fn_defs[0].name != fn_name:
         return False, f"Skill module must define exactly one top-level function `{fn_name}`"
+    fn = fn_defs[0]
+    if fn.decorator_list:
+        return False, "Decorators are forbidden on compiled skill functions"
+    if fn.args.vararg is not None or fn.args.kwarg is not None:
+        return False, "*args/**kwargs are forbidden on compiled skill functions"
+    for dnode in list(fn.args.defaults) + [d for d in fn.args.kw_defaults if d is not None]:
+        try:
+            ast.literal_eval(dnode)
+        except Exception:
+            if not (
+                isinstance(dnode, ast.UnaryOp)
+                and isinstance(dnode.op, ast.USub)
+                and isinstance(dnode.operand, ast.Constant)
+                and isinstance(dnode.operand.value, (int, float))
+            ):
+                return False, "Non-literal default expressions are forbidden on compiled skill functions"
     if expected_arg_names is not None:
-        actual_args = [a.arg for a in fn_defs[0].args.args]
+        actual_args = [a.arg for a in list(fn.args.posonlyargs) + list(fn.args.args) + list(fn.args.kwonlyargs)]
         if actual_args != expected_arg_names:
             return False, f"Function signature args {actual_args} != expected {expected_arg_names}"
     return True, "ok"
@@ -550,7 +566,13 @@ class LLMSkillSynthesizer:
             composite_steps=list(existing.composite_steps) if existing else [],
         )
         if persist:
-            self.store.upsert(record)
+            ok_prom, prom_msg = self.store.promote_skill_version(
+                record,
+                expected_old_version=existing.version if existing else None,
+                forbid_if_quarantined=True,
+            )
+            if not ok_prom:
+                return None, prom_msg
         return record, "admitted"
 
     def detect_recurring_chains(self, min_occurrences: int = 2) -> Dict[Tuple[str, ...], Any]:

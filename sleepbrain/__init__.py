@@ -1,4 +1,6 @@
-"""SleepBrain v0.7 — Persistent Self-Compiling Agent Engine (Verify-First + Code-Compiling Sleep)."""
+"""SleepBrain v1.5 — Local Self-Healing Auto-Automation Compiler & Skill Cache."""
+
+__version__ = "1.5.0"
 
 from sleepbrain.world import (
     World,
@@ -63,7 +65,14 @@ from sleepbrain.synthesizer import (
 from sleepbrain.open_agent import LocalCodeLLMAdapter, OpenCodeAgent
 from sleepbrain.contracts import evaluate_contract, extract_default_kwargs, validate_contract
 from sleepbrain.sandbox import HardenedASTGate, SandboxResult, SubprocessSandbox
-from sleepbrain.skill_store import ChainTraceRecord, EvidenceCase, SkillRecord, SkillRetriever, SkillStore
+from sleepbrain.skill_store import (
+    ChainTraceRecord,
+    EvidenceCase,
+    SkillRecord,
+    SkillRetriever,
+    SkillStore,
+    WorkspaceSleepLock,
+)
 from sleepbrain.composite import CompositeSkillSynthesizer
 from sleepbrain.router import SkillCostRouter
 from sleepbrain.llm_synthesizer import ASTLiteralExtractor, LLMSkillSynthesizer
@@ -72,6 +81,9 @@ from sleepbrain.healer import DriftEvent, DriftGuard, MorningDiff, SelfHealingSl
 from sleepbrain.sdk import SleepBrainEngine
 from sleepbrain.mcp_client import MCPError, MCPStdioClient
 from sleepbrain.mcp_server import SleepBrainMCPServer
+from sleepbrain.watch import DreamWatchDaemon, get_watch_status
+from sleepbrain.pack import export_skill_pack, import_skill_pack, inspect_skill_pack
+from sleepbrain.frameworks import FrameworkToolBridge
 from sleepbrain.repo_pr_benchmark import (
     RepoPRTask,
     generate_repo_pr_curriculum,
@@ -104,7 +116,7 @@ from sleepbrain.github_replay import (
 from sleepbrain.telemetry import CallRecord, CompoundingMetrics, EpochSummary, TrackedLocalQwenAdapter
 from sleepbrain.demo import run_demo
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"
 
 __all__ = [
     "World",
@@ -166,6 +178,7 @@ __all__ = [
     "SkillRecord",
     "SkillRetriever",
     "SkillStore",
+    "WorkspaceSleepLock",
     "CompositeSkillSynthesizer",
     "SkillCostRouter",
     "ASTLiteralExtractor",
@@ -180,6 +193,12 @@ __all__ = [
     "MCPError",
     "MCPStdioClient",
     "SleepBrainMCPServer",
+    "DreamWatchDaemon",
+    "get_watch_status",
+    "export_skill_pack",
+    "import_skill_pack",
+    "inspect_skill_pack",
+    "FrameworkToolBridge",
     "RepoPRTask",
     "generate_repo_pr_curriculum",
     "run_repo_pytest",
